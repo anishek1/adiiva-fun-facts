@@ -5,9 +5,13 @@ Usage: python scripts/reset_demo_data.py --yes
 """
 import argparse
 import asyncio
+import pathlib
+import sys
 
 import asyncpg
 from dotenv import load_dotenv
+
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent))
 
 from catalogue.config import get_settings
 

@@ -16,6 +16,7 @@ import hashlib
 import re
 
 import httpx
+from tenacity import retry, stop_after_attempt, wait_exponential
 
 USER_AGENT = "AdiivaFunFactsTakeHome/0.1 (contact: ayangenix@gmail.com)"
 REST_SUMMARY = "https://en.wikipedia.org/api/rest_v1/page/summary/{title}"
@@ -36,6 +37,7 @@ class WikiSense:
         return hashlib.sha256(self.extract.encode("utf-8")).hexdigest()[:16]
 
 
+@retry(stop=stop_after_attempt(3), wait=wait_exponential(multiplier=1, min=1, max=10))
 async def _search_titles(client: httpx.AsyncClient, query: str, limit: int = 5) -> list[str]:
     resp = await client.get(
         ACTION_API,
@@ -52,10 +54,12 @@ async def _search_titles(client: httpx.AsyncClient, query: str, limit: int = 5) 
     return [r["title"] for r in data.get("query", {}).get("search", [])]
 
 
+@retry(stop=stop_after_attempt(3), wait=wait_exponential(multiplier=1, min=1, max=10))
 async def _fetch_summary(client: httpx.AsyncClient, title: str) -> dict | None:
     resp = await client.get(REST_SUMMARY.format(title=title.replace(" ", "_")))
-    if resp.status_code != 200:
-        return None
+    if resp.status_code == 404:
+        return None  # genuinely no such page -- not a transient failure, don't retry
+    resp.raise_for_status()  # 5xx / rate-limit -> raises -> tenacity retries
     return resp.json()
 
 
