@@ -13,8 +13,8 @@ async def get_pool() -> asyncpg.Pool:
         settings = get_settings()
         _pool = await asyncpg.create_pool(
             dsn=settings.database_url,
-            min_size=2,
-            max_size=10,
+            min_size=10,
+            max_size=30,
             # pgvector + JSONB need these types registered per-connection.
             init=_register_codecs,
             statement_cache_size=0,  # Neon's pooled endpoint is pgbouncer transaction-mode; no prepared stmt cache

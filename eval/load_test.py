@@ -37,7 +37,14 @@ async def run_load_test(
     statuses: list[int] = []
     interval = 1.0 / target_rps if target_rps > 0 else 0
 
-    async with httpx.AsyncClient(timeout=5.0) as client:
+    # Default httpx limits (100 max connections) become the bottleneck before the
+    # server does at a few hundred rps -- this was discovered the hard way (a first
+    # run reported p99=52s / 99.5% errors purely from client-side connection-pool
+    # queueing, not real server latency; manual single-request curl tests were
+    # consistently sub-50ms). Sized generously above target_rps so the client is
+    # never the limiting factor.
+    limits = httpx.Limits(max_connections=max(target_rps * 3, 100), max_keepalive_connections=max(target_rps, 50))
+    async with httpx.AsyncClient(timeout=10.0, limits=limits) as client:
         start = time.monotonic()
         tasks = []
 

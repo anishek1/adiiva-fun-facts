@@ -8,6 +8,8 @@ one reader" section:
   - copes with a topic it has no facts for without making the reader wait: returns
     immediately and enqueues an async backfill job instead of blocking
 """
+import asyncio
+
 import asyncpg
 
 from catalogue import resolve
@@ -73,8 +75,15 @@ async def fetch_facts(
             "no_match": False,
         }
 
-    await _mark_served(pool, reader_id, [f["fact_id"] for f in facts])
-    await resolve.bump_popularity(pool, chosen["topic_id"])
+    # Fire-and-forget: the read path (this function) must be fast; "never repeat to
+    # this reader" and popularity bookkeeping only need to land before that reader's
+    # *next* request, not before this response -- awaiting them here serializes two
+    # extra DB round trips onto every fetch's critical path for no latency benefit.
+    # Discovered this the hard way: load-testing with these awaited in-line caused
+    # queueing collapse under concurrency (small connection pool, 4 sequential round
+    # trips per request) that looked like catastrophic server latency but was actually
+    # a request-shape problem. See design note "Ballast and Drift".
+    asyncio.create_task(_record_fetch_side_effects(pool, reader_id, chosen["topic_id"], [f["fact_id"] for f in facts]))
 
     return {
         "topic_text": topic_text,
@@ -84,7 +93,11 @@ async def fetch_facts(
     }
 
 
-async def _mark_served(pool: asyncpg.Pool, reader_id: str, fact_ids: list[int]) -> None:
+async def _record_fetch_side_effects(
+    pool: asyncpg.Pool, reader_id: str, topic_id: int, fact_ids: list[int]
+) -> None:
+    """Runs after the response has already been sent (see fetch_facts). Both
+    writes share a single connection acquire -- one round trip pair instead of two."""
     async with pool.acquire() as conn:
         await conn.executemany(
             """
@@ -94,6 +107,7 @@ async def _mark_served(pool: asyncpg.Pool, reader_id: str, fact_ids: list[int]) 
             """,
             [(reader_id, fid) for fid in fact_ids],
         )
+        await conn.execute("UPDATE topics SET popularity = popularity + 1 WHERE topic_id = $1", topic_id)
 
 
 async def _enqueue_backfill(pool: asyncpg.Pool, topic_text: str) -> None:

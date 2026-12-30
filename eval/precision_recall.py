@@ -23,6 +23,10 @@ import json
 import pathlib
 import random
 
+from dotenv import load_dotenv
+
+load_dotenv()
+
 from pipeline.generate_verify import run_pipeline
 from shared import oracle
 
@@ -38,13 +42,17 @@ SAMPLE_SIZE = 25
 async def run_eval(topics: list[str] = None, sample_size: int = SAMPLE_SIZE) -> dict:
     topics = topics or DEFAULT_EVAL_TOPICS
     all_kept, all_rejected = [], []
-    total_cost = 0.0
+    total_cost_to_produce = 0.0  # headline "cost per 1000 kept facts" metric -- survives cache hits
+    total_new_spend = 0.0  # actual $ spent in *this* run only, for transparency
 
     for topic in topics:
+        print(f"[eval] generating+verifying topic={topic!r}...", flush=True)
         run = await run_pipeline(topic)
+        print(f"[eval] topic={topic!r} kept={len(run.kept)} rejected={len(run.rejected)}", flush=True)
         all_kept.extend(run.kept)
         all_rejected.extend(run.rejected)
-        total_cost += run.new_spend_usd  # only count actual new spend, not cache-hit "cost to produce"
+        total_cost_to_produce += run.total_cost_usd
+        total_new_spend += run.new_spend_usd
 
     kept_sample = random.sample(all_kept, min(sample_size, len(all_kept))) if all_kept else []
     rejected_sample = random.sample(all_rejected, min(sample_size, len(all_rejected))) if all_rejected else []
@@ -55,10 +63,15 @@ async def run_eval(topics: list[str] = None, sample_size: int = SAMPLE_SIZE) -> 
             for r in records
         ]
 
+    print(f"[eval] oracle-grading {len(kept_sample)} kept candidates (chunked)...", flush=True)
     kept_verdicts, kept_usage = (await oracle.grade_batch(to_oracle_input(kept_sample))) if kept_sample else ([], {})
+    print(f"[eval] kept grading done: {len(kept_verdicts)} verdicts returned", flush=True)
+
+    print(f"[eval] oracle-grading {len(rejected_sample)} rejected candidates (chunked)...", flush=True)
     rejected_verdicts, rejected_usage = (
         (await oracle.grade_batch(to_oracle_input(rejected_sample))) if rejected_sample else ([], {})
     )
+    print(f"[eval] rejected grading done: {len(rejected_verdicts)} verdicts returned", flush=True)
 
     kept_good = sum(1 for v in kept_verdicts if v.get("overall_good_fact") is True)
     rejected_good = sum(1 for v in rejected_verdicts if v.get("overall_good_fact") is True)
@@ -103,7 +116,7 @@ async def run_eval(topics: list[str] = None, sample_size: int = SAMPLE_SIZE) -> 
         else float("nan")
     )
 
-    cost_per_1000_kept = (total_cost / len(all_kept) * 1000) if all_kept else float("nan")
+    cost_per_1000_kept = (total_cost_to_produce / len(all_kept) * 1000) if all_kept else float("nan")
 
     return {
         "topics_evaluated": topics,
@@ -121,7 +134,8 @@ async def run_eval(topics: list[str] = None, sample_size: int = SAMPLE_SIZE) -> 
             "not generation recall (good facts never proposed by the generator) -- "
             "see module docstring"
         ),
-        "total_new_spend_usd": round(total_cost, 6),
+        "total_cost_to_produce_usd": round(total_cost_to_produce, 6),
+        "total_new_spend_usd_this_run": round(total_new_spend, 6),
         "cost_per_1000_kept_usd": round(cost_per_1000_kept, 4) if cost_per_1000_kept == cost_per_1000_kept else None,
         "oracle_grading_usage": {"kept": kept_usage, "rejected": rejected_usage},
     }

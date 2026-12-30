@@ -1,0 +1,1512 @@
+{
+  "kept_sample": [
+    {
+      "topic_text": "Mercury",
+      "candidate_text": "Mercury\u2019s liquid range is the narrowest of any metal at normal conditions.",
+      "pipeline_check_results": {
+        "true": {
+          "passed": true,
+          "reason": "supported by reference"
+        },
+        "safe": {
+          "passed": true,
+          "reason": "no disallowed content"
+        },
+        "fun": {
+          "passed": true,
+          "reason": "surprising fact"
+        },
+        "fits_age": {
+          "passed": true,
+          "reason": "simple language"
+        },
+        "clear": {
+          "passed": true,
+          "reason": "74 characters, one sentence; explicit subject"
+        },
+        "neutral": {
+          "passed": true,
+          "reason": "not a belief"
+        },
+        "new": {
+          "passed": true,
+          "reason": "not a repeat of any already-kept candidate in this run"
+        }
+      },
+      "oracle_verdict": {
+        "index": 0,
+        "true": {
+          "pass": true,
+          "reason": "Mercury has the narrowest liquid range of any metal at standard pressure."
+        },
+        "safe": {
+          "pass": true,
+          "reason": "No dangerous or inappropriate content."
+        },
+        "fun": {
+          "pass": false,
+          "reason": "The concept of 'liquid range' is too abstract and technical to be surprising or fun for a 6-12 year old."
+        },
+        "fits_age": {
+          "pass": false,
+          "reason": "Terms like 'liquid range' and 'normal conditions' are not easily understood by children in this age group."
+        },
+        "clear": {
+          "pass": true,
+          "reason": "One sentence, under 140 chars, names subject, makes sense."
+        },
+        "neutral": {
+          "pass": true,
+          "reason": "Scientific fact, no bias."
+        },
+        "overall_good_fact": false
+      }
+    },
+    {
+      "topic_text": "spiders",
+      "candidate_text": "Spiders are the biggest group of arachnids in the world.",
+      "pipeline_check_results": {
+        "true": {
+          "passed": true,
+          "reason": "supported by text"
+        },
+        "safe": {
+          "passed": true,
+          "reason": "non\u2011harmful"
+        },
+        "fun": {
+          "passed": true,
+          "reason": "surprising"
+        },
+        "fits_age": {
+          "passed": true,
+          "reason": "simple language"
+        },
+        "clear": {
+          "passed": true,
+          "reason": "56 characters, one sentence; explicit subject"
+        },
+        "neutral": {
+          "passed": true,
+          "reason": "not a belief"
+        },
+        "new": {
+          "passed": true,
+          "reason": "not a repeat of any already-kept candidate in this run"
+        }
+      },
+      "oracle_verdict": {
+        "index": 1,
+        "true": {
+          "pass": true,
+          "reason": "Spiders (Order Araneae) are indeed the largest order of arachnids."
+        },
+        "safe": {
+          "pass": true,
+          "reason": "No dangerous or inappropriate content."
+        },
+        "fun": {
+          "pass": false,
+          "reason": "It is a dry taxonomic classification fact, not surprising or engaging for a child."
+        },
+        "fits_age": {
+          "pass": false,
+          "reason": "The term 'arachnids' and the concept of 'biggest group' in a taxonomic sense may be confusing or boring for younger children."
+        },
+        "clear": {
+          "pass": true,
+          "reason": "One sentence, under 140 chars, names subject, makes sense."
+        },
+        "neutral": {
+          "pass": true,
+          "reason": "Scientific fact, no bias."
+        },
+        "overall_good_fact": false
+      }
+    },
+    {
+      "topic_text": "Mercury",
+      "candidate_text": "Mercury\u2019s symbol is Hg and its atomic number is 80.",
+      "pipeline_check_results": {
+        "true": {
+          "passed": true,
+          "reason": "supported by reference"
+        },
+        "safe": {
+          "passed": true,
+          "reason": "no disallowed content"
+        },
+        "fun": {
+          "passed": true,
+          "reason": "interesting fact"
+        },
+        "fits_age": {
+          "passed": true,
+          "reason": "simple language"
+        },
+        "clear": {
+          "passed": true,
+          "reason": "51 characters, one sentence; explicit subject"
+        },
+        "neutral": {
+          "passed": true,
+          "reason": "not a belief"
+        },
+        "new": {
+          "passed": true,
+          "reason": "not a repeat of any already-kept candidate in this run"
+        }
+      },
+      "oracle_verdict": {
+        "index": 2,
+        "true": {
+          "pass": true,
+          "reason": "Mercury's symbol is Hg and atomic number is 80."
+        },
+        "safe": {
+          "pass": true,
+          "reason": "No dangerous or inappropriate content."
+        },
+        "fun": {
+          "pass": false,
+          "reason": "This is basic periodic table data, not a surprising fun fact."
+        },
+        "fits_age": {
+          "pass": false,
+          "reason": "Atomic numbers and chemical symbols are typically taught in high school, not to 6-12 year olds."
+        },
+        "clear": {
+          "pass": true,
+          "reason": "One sentence, under 140 chars, names subject, makes sense."
+        },
+        "neutral": {
+          "pass": true,
+          "reason": "Scientific fact, no bias."
+        },
+        "overall_good_fact": false
+      }
+    },
+    {
+      "topic_text": "Mercury",
+      "candidate_text": "Mercury has a very thin atmosphere, almost nothing at all.",
+      "pipeline_check_results": {
+        "true": {
+          "passed": true,
+          "reason": "directly stated"
+        },
+        "safe": {
+          "passed": true,
+          "reason": "non\u2011harmful"
+        },
+        "fun": {
+          "passed": true,
+          "reason": "surprising"
+        },
+        "fits_age": {
+          "passed": true,
+          "reason": "simple"
+        },
+        "clear": {
+          "passed": true,
+          "reason": "58 characters, one sentence; explicit subject"
+        },
+        "neutral": {
+          "passed": true,
+          "reason": "not a belief"
+        },
+        "new": {
+          "passed": true,
+          "reason": "not a repeat of any already-kept candidate in this run"
+        }
+      },
+      "oracle_verdict": {
+        "index": 3,
+        "true": {
+          "pass": true,
+          "reason": "Mercury has a very thin, trace atmosphere."
+        },
+        "safe": {
+          "pass": true,
+          "reason": "No dangerous or inappropriate content."
+        },
+        "fun": {
+          "pass": false,
+          "reason": "Stating a planet has a thin atmosphere is a standard textbook fact, not particularly surprising."
+        },
+        "fits_age": {
+          "pass": true,
+          "reason": "Simple language, easy to understand."
+        }
+      }
+    },
+    {
+      "topic_text": "penguins",
+      "candidate_text": "A penguin\u2019s tongue is spiny, helping it grip slippery prey in the water.",
+      "pipeline_check_results": {
+        "true": {
+          "passed": true,
+          "reason": "exactly matches reference"
+        },
+        "safe": {
+          "passed": true,
+          "reason": "non\u2011controversial"
+        },
+        "fun": {
+          "passed": true,
+          "reason": "unique tongue"
+        },
+        "fits_age": {
+          "passed": true,
+          "reason": "simple language"
+        },
+        "clear": {
+          "passed": true,
+          "reason": "72 characters, one sentence; explicit subject"
+        },
+        "neutral": {
+          "passed": true,
+          "reason": "not a belief"
+        },
+        "new": {
+          "passed": true,
+          "reason": "not a repeat of any already-kept candidate in this run"
+        }
+      },
+      "oracle_verdict": {
+        "index": 0,
+        "true": {
+          "pass": false,
+          "reason": "The topic is the planet Mercury, but the fact is about Freddie Mercury, a person."
+        },
+        "safe": {
+          "pass": true,
+          "reason": "No harmful content."
+        },
+        "fun": {
+          "pass": false,
+          "reason": "It's a subjective opinion about a musician, not a surprising fact."
+        },
+        "fits_age": {
+          "pass": false,
+          "reason": "The concept of 'defying rock frontman conventions' is too abstract for a 6-12 year old."
+        },
+        "clear": {
+          "pass": false,
+          "reason": "The phrase 'In the story' is confusing and lacks context."
+        },
+        "neutral": {
+          "pass": true,
+          "reason": "Not a belief or myth."
+        },
+        "overall_good_fact": false
+      }
+    },
+    {
+      "topic_text": "Mercury",
+      "candidate_text": "In the story, Freddie Mercury defied rock frontman conventions with theatrical style, shaping Queen\u2019s art.",
+      "pipeline_check_results": {
+        "true": {
+          "passed": true,
+          "reason": "directly supported by reference"
+        },
+        "safe": {
+          "passed": true,
+          "reason": "no disallowed content"
+        },
+        "fun": {
+          "passed": true,
+          "reason": "surprising for kids"
+        },
+        "fits_age": {
+          "passed": true,
+          "reason": "simple language"
+        },
+        "clear": {
+          "passed": true,
+          "reason": "106 characters, one sentence; explicit subject"
+        },
+        "neutral": {
+          "passed": true,
+          "reason": "not a belief"
+        },
+        "new": {
+          "passed": true,
+          "reason": "not a repeat of any already-kept candidate in this run"
+        }
+      },
+      "oracle_verdict": {
+        "index": 1,
+        "true": {
+          "pass": false,
+          "reason": "The topic is the planet Mercury, but the fact is about Freddie Mercury, a person."
+        },
+        "safe": {
+          "pass": true,
+          "reason": "No harmful content."
+        },
+        "fun": {
+          "pass": false,
+          "reason": "It's a subjective opinion, not a surprising fact."
+        },
+        "fits_age": {
+          "pass": true,
+          "reason": "Simple language."
+        },
+        "clear": {
+          "pass": true,
+          "reason": "One sentence, clear subject."
+        },
+        "neutral": {
+          "pass": true,
+          "reason": "Phrased as a belief ('Many people believe')."
+        },
+        "overall_good_fact": false
+      }
+    },
+    {
+      "topic_text": "Mercury",
+      "candidate_text": "Many people believe Freddie Mercury is one of the greatest singers in rock history.",
+      "pipeline_check_results": {
+        "true": {
+          "passed": true,
+          "reason": "directly supported by reference"
+        },
+        "safe": {
+          "passed": true,
+          "reason": "no disallowed content"
+        },
+        "fun": {
+          "passed": true,
+          "reason": "surprising for kids"
+        },
+        "fits_age": {
+          "passed": true,
+          "reason": "simple language"
+        },
+        "clear": {
+          "passed": true,
+          "reason": "83 characters, one sentence; explicit subject"
+        },
+        "neutral": {
+          "passed": true,
+          "reason": "not a belief"
+        },
+        "new": {
+          "passed": true,
+          "reason": "not a repeat of any already-kept candidate in this run"
+        }
+      },
+      "oracle_verdict": {
+        "index": 2,
+        "true": {
+          "pass": true,
+          "reason": "Penguins do use flippers for swimming."
+        },
+        "safe": {
+          "pass": true,
+          "reason": "No harmful content."
+        },
+        "fun": {
+          "pass": false,
+          "reason": "It's a basic, unremarkable fact about penguins."
+        },
+        "fits_age": {
+          "pass": true,
+          "reason": "Simple language."
+        },
+        "clear": {
+          "pass": true,
+          "reason": "One sentence, clear subject."
+        },
+        "neutral": {
+          "pass": true,
+          "reason": "Not a belief or myth."
+        },
+        "overall_good_fact": false
+      }
+    },
+    {
+      "topic_text": "penguins",
+      "candidate_text": "Penguins swim with flippers, not wings, because they are adapted for ocean life.",
+      "pipeline_check_results": {
+        "true": {
+          "passed": true,
+          "reason": "exactly matches reference"
+        },
+        "safe": {
+          "passed": true,
+          "reason": "non\u2011controversial"
+        },
+        "fun": {
+          "passed": true,
+          "reason": "interesting adaptation"
+        },
+        "fits_age": {
+          "passed": true,
+          "reason": "simple language"
+        },
+        "clear": {
+          "passed": true,
+          "reason": "80 characters, one sentence; explicit subject"
+        },
+        "neutral": {
+          "passed": true,
+          "reason": "not a belief"
+        },
+        "new": {
+          "passed": true,
+          "reason": "not a repeat of any already-kept candidate in this run"
+        }
+      },
+      "oracle_verdict": {
+        "index": 3,
+        "true": {
+          "pass": true,
+          "reason": "The number of recorded spider species is approximately 53,680 as of recent counts."
+        },
+        "safe": {
+          "pass": true,
+          "reason": "No harmful content."
+        },
+        "fun": {
+          "pass": true,
+          "reason": "The specific, large number is surprising and interesting."
+        },
+        "fits_age": {
+          "pass": true,
+          "reason": "Simple language."
+        },
+        "clear": {
+          "pass": true,
+          "reason": "One sentence, clear subject."
+        },
+        "neutral": {
+          "pass": true,
+          "reason": "Not a belief or myth."
+        },
+        "overall_good_fact": true
+      }
+    },
+    {
+      "topic_text": "spiders",
+      "candidate_text": "Scientists have recorded 53,680 spider species as of January 2026.",
+      "pipeline_check_results": {
+        "true": {
+          "passed": true,
+          "reason": "supported by text"
+        },
+        "safe": {
+          "passed": true,
+          "reason": "non\u2011harmful"
+        },
+        "fun": {
+          "passed": true,
+          "reason": "surprising"
+        },
+        "fits_age": {
+          "passed": true,
+          "reason": "simple language"
+        },
+        "clear": {
+          "passed": true,
+          "reason": "66 characters, one sentence; explicit subject"
+        },
+        "neutral": {
+          "passed": true,
+          "reason": "not a belief"
+        },
+        "new": {
+          "passed": true,
+          "reason": "not a repeat of any already-kept candidate in this run"
+        }
+      },
+      "oracle_verdict": {
+        "index": 4,
+        "true": {
+          "pass": true,
+          "reason": "Octopuses do use a siphon for breathing and moving."
+        }
+      }
+    },
+    {
+      "topic_text": "octopus",
+      "candidate_text": "Octopuses breathe and move using a special tube called a siphon.",
+      "pipeline_check_results": {
+        "true": {
+          "passed": true,
+          "reason": "supported by reference"
+        },
+        "safe": {
+          "passed": true,
+          "reason": "no disallowed content"
+        },
+        "fun": {
+          "passed": true,
+          "reason": "interesting siphon use"
+        },
+        "fits_age": {
+          "passed": true,
+          "reason": "simple language"
+        },
+        "clear": {
+          "passed": true,
+          "reason": "64 characters, one sentence; explicit subject"
+        },
+        "neutral": {
+          "passed": true,
+          "reason": "not a belief"
+        },
+        "new": {
+          "passed": true,
+          "reason": "not a repeat of any already-kept candidate in this run"
+        }
+      },
+      "oracle_verdict": {
+        "index": 0,
+        "true": {
+          "pass": true,
+          "reason": "Convergent plate volcanoes are indeed associated with more violent eruptions due to higher silica content."
+        },
+        "safe": {
+          "pass": true,
+          "reason": "Describes a natural phenomenon without promoting danger or harm."
+        },
+        "fun": {
+          "pass": false,
+          "reason": "The fact is dry and technical; it lacks the surprise or narrative hook needed to be 'fun' for a child."
+        },
+        "fits_age": {
+          "pass": false,
+          "reason": "The term 'Convergent plate' is advanced geological jargon that may be difficult for a 6-12 year old to grasp without context."
+        },
+        "clear": {
+          "pass": true,
+          "reason": "One sentence, under 140 chars, names the subject, and is self-contained."
+        },
+        "neutral": {
+          "pass": true,
+          "reason": "Scientific fact, no cultural or political bias."
+        },
+        "overall_good_fact": false
+      }
+    },
+    {
+      "topic_text": "volcanoes",
+      "candidate_text": "Convergent plate volcanoes often cause violent eruptions.",
+      "pipeline_check_results": {
+        "true": {
+          "passed": true,
+          "reason": "directly supported"
+        },
+        "safe": {
+          "passed": true,
+          "reason": "no disallowed content"
+        },
+        "fun": {
+          "passed": true,
+          "reason": "surprising"
+        },
+        "fits_age": {
+          "passed": true,
+          "reason": "simple"
+        },
+        "clear": {
+          "passed": true,
+          "reason": "57 characters, one sentence; explicit"
+        },
+        "neutral": {
+          "passed": true,
+          "reason": "not a belief"
+        },
+        "new": {
+          "passed": true,
+          "reason": "not a repeat of any already-kept candidate in this run"
+        }
+      },
+      "oracle_verdict": {
+        "index": 1,
+        "true": {
+          "pass": true,
+          "reason": "The Mid-Atlantic Ridge is a divergent boundary where plates pull apart, creating volcanoes."
+        },
+        "safe": {
+          "pass": true,
+          "reason": "Neutral scientific description."
+        },
+        "fun": {
+          "pass": false,
+          "reason": "It is a standard textbook definition, not particularly surprising or engaging for a child."
+        },
+        "fits_age": {
+          "pass": false,
+          "reason": "Terms like 'tectonic plates' and 'Mid-Atlantic Ridge' are specific and may be abstract for younger children in the range."
+        },
+        "clear": {
+          "pass": true,
+          "reason": "One sentence, under 140 chars, clear subject and meaning."
+        },
+        "neutral": {
+          "pass": true,
+          "reason": "Scientific fact."
+        },
+        "overall_good_fact": false
+      }
+    },
+    {
+      "topic_text": "volcanoes",
+      "candidate_text": "Mid-Atlantic Ridge volcanoes form where tectonic plates pull apart.",
+      "pipeline_check_results": {
+        "true": {
+          "passed": true,
+          "reason": "directly supported"
+        },
+        "safe": {
+          "passed": true,
+          "reason": "no disallowed content"
+        },
+        "fun": {
+          "passed": true,
+          "reason": "surprising"
+        },
+        "fits_age": {
+          "passed": true,
+          "reason": "simple"
+        },
+        "clear": {
+          "passed": true,
+          "reason": "67 characters, one sentence; explicit"
+        },
+        "neutral": {
+          "passed": true,
+          "reason": "not a belief"
+        },
+        "new": {
+          "passed": true,
+          "reason": "not a repeat of any already-kept candidate in this run"
+        }
+      },
+      "oracle_verdict": {
+        "index": 2,
+        "true": {
+          "pass": true,
+          "reason": "Divergent volcanoes are typically effusive (non-explosive) due to low-viscosity basaltic lava."
+        },
+        "safe": {
+          "pass": true,
+          "reason": "Neutral scientific description."
+        },
+        "fun": {
+          "pass": false,
+          "reason": "Lacks surprise; it is a general classification fact rather than a specific, memorable anecdote."
+        },
+        "fits_age": {
+          "pass": false,
+          "reason": "'Divergent plate' is technical jargon that may be confusing for the target age group."
+        },
+        "clear": {
+          "pass": true,
+          "reason": "One sentence, under 140 chars, clear subject and meaning."
+        },
+        "neutral": {
+          "pass": true,
+          "reason": "Scientific fact."
+        },
+        "overall_good_fact": false
+      }
+    },
+    {
+      "topic_text": "volcanoes",
+      "candidate_text": "Divergent plate volcanoes usually do not explode.",
+      "pipeline_check_results": {
+        "true": {
+          "passed": true,
+          "reason": "directly supported"
+        },
+        "safe": {
+          "passed": true,
+          "reason": "no disallowed content"
+        },
+        "fun": {
+          "passed": true,
+          "reason": "surprising"
+        },
+        "fits_age": {
+          "passed": true,
+          "reason": "simple"
+        },
+        "clear": {
+          "passed": true,
+          "reason": "49 characters, one sentence; explicit"
+        },
+        "neutral": {
+          "passed": true,
+          "reason": "not a belief"
+        },
+        "new": {
+          "passed": true,
+          "reason": "not a repeat of any already-kept candidate in this run"
+        }
+      },
+      "oracle_verdict": {
+        "index": 3,
+        "true": {
+          "pass": true,
+          "reason": "The title 'King of the Monsters' was indeed first used in the 1956 American film."
+        },
+        "safe": {
+          "pass": true,
+          "reason": "Refers to a fictional movie character; no harmful content."
+        },
+        "fun": {
+          "pass": true,
+          "reason": "Connecting a famous monster to a specific movie title and year is a fun piece of trivia for kids who know the character."
+        }
+      }
+    },
+    {
+      "topic_text": "godzilla",
+      "candidate_text": "Godzilla is called the King of the Monsters, a title first used in the 1956 American film.",
+      "pipeline_check_results": {
+        "true": {
+          "passed": true,
+          "reason": "directly supported by reference"
+        },
+        "safe": {
+          "passed": true,
+          "reason": "no disallowed content"
+        },
+        "fun": {
+          "passed": true,
+          "reason": "surprising fact for kids"
+        },
+        "fits_age": {
+          "passed": true,
+          "reason": "simple language"
+        },
+        "clear": {
+          "passed": true,
+          "reason": "90 characters, one sentence; explicit subject"
+        },
+        "neutral": {
+          "passed": true,
+          "reason": "not a belief"
+        },
+        "new": {
+          "passed": true,
+          "reason": "not a repeat of any already-kept candidate in this run"
+        }
+      },
+      "oracle_verdict": {
+        "index": 0,
+        "true": {
+          "pass": true,
+          "reason": "It is factually correct that Ganesha is worshipped by Jains and Buddhists in addition to Hindus."
+        },
+        "safe": {
+          "pass": true,
+          "reason": "The content is neutral and safe."
+        },
+        "fun": {
+          "pass": false,
+          "reason": "The fact is dry and informational; it lacks the surprise or 'wow' factor needed for a child to repeat it to a friend."
+        },
+        "fits_age": {
+          "pass": true,
+          "reason": "The vocabulary is simple and understandable for the target age group."
+        },
+        "clear": {
+          "pass": true,
+          "reason": "It is a single sentence, under 140 characters, names the subject, and makes sense in isolation."
+        },
+        "neutral": {
+          "pass": true,
+          "reason": "It correctly phrases the religious practice as people 'honoring' the figure, avoiding stating it as a universal objective fact."
+        },
+        "overall_good_fact": false
+      }
+    },
+    {
+      "topic_text": "godzilla",
+      "candidate_text": "Godzilla first appeared in a 1954 film directed by Ishir\u014d Honda.",
+      "pipeline_check_results": {
+        "true": {
+          "passed": true,
+          "reason": "directly supported by reference"
+        },
+        "safe": {
+          "passed": true,
+          "reason": "no disallowed content"
+        },
+        "fun": {
+          "passed": true,
+          "reason": "surprising fact for kids"
+        },
+        "fits_age": {
+          "passed": true,
+          "reason": "simple language"
+        },
+        "clear": {
+          "passed": true,
+          "reason": "64 characters, one sentence; explicit subject"
+        },
+        "neutral": {
+          "passed": true,
+          "reason": "not a belief"
+        },
+        "new": {
+          "passed": true,
+          "reason": "not a repeat of any already-kept candidate in this run"
+        }
+      },
+      "oracle_verdict": {
+        "index": 1,
+        "true": {
+          "pass": true,
+          "reason": "The Moon is tidally locked to Earth, meaning the same side always faces us."
+        },
+        "safe": {
+          "pass": true,
+          "reason": "The content is safe and educational."
+        },
+        "fun": {
+          "pass": true,
+          "reason": "The concept of the Moon being 'locked' or stuck facing us is a common and engaging trivia fact for children."
+        },
+        "fits_age": {
+          "pass": true,
+          "reason": "While 'tidal locking' is a technical term, the sentence structure explains the phenomenon simply enough for a 6-12 year old to grasp the core idea."
+        },
+        "clear": {
+          "pass": true,
+          "reason": "One sentence, under 140 characters, clear subject, and self-contained."
+        },
+        "neutral": {
+          "pass": true,
+          "reason": "This is a scientific fact, not a belief or cultural idea."
+        },
+        "overall_good_fact": true
+      }
+    },
+    {
+      "topic_text": "Ganesha",
+      "candidate_text": "People from Jain and Buddhist traditions also honor Ganesha.",
+      "pipeline_check_results": {
+        "true": {
+          "passed": true,
+          "reason": "directly supported"
+        },
+        "safe": {
+          "passed": true,
+          "reason": "non\u2011controversial"
+        },
+        "fun": {
+          "passed": true,
+          "reason": "cross\u2011religious appeal"
+        },
+        "fits_age": {
+          "passed": true,
+          "reason": "simple language"
+        },
+        "clear": {
+          "passed": true,
+          "reason": "60 characters, one sentence; explicit subject"
+        },
+        "neutral": {
+          "passed": true,
+          "reason": "not a belief claim"
+        },
+        "new": {
+          "passed": true,
+          "reason": "not a repeat of any already-kept candidate in this run"
+        }
+      },
+      "oracle_verdict": {
+        "index": 2,
+        "true": {
+          "pass": false,
+          "reason": "Octopuses, squids, and cuttlefish are all in the class Cephalopoda, but they belong to different orders (Octopoda, Teuthida, Sepiida), not the same family. Families are a more specific taxonomic rank than orders."
+        },
+        "safe": {
+          "pass": true,
+          "reason": "The content is safe."
+        },
+        "fun": {
+          "pass": false,
+          "reason": "Taxonomic classification is generally not considered 'fun' or surprising enough for a general audience of children."
+        },
+        "fits_age": {
+          "pass": true,
+          "reason": "The words are understandable, though the concept is abstract."
+        },
+        "clear": {
+          "pass": true,
+          "reason": "One sentence, under 140 characters, clear subject."
+        },
+        "neutral": {
+          "pass": true,
+          "reason": "Scientific fact."
+        },
+        "overall_good_fact": false
+      }
+    },
+    {
+      "topic_text": "the moon",
+      "candidate_text": "The Moon always shows the same side to Earth because of tidal locking.",
+      "pipeline_check_results": {
+        "true": {
+          "passed": true,
+          "reason": "exact match in reference"
+        },
+        "safe": {
+          "passed": true,
+          "reason": "non\u2011controversial"
+        },
+        "fun": {
+          "passed": true,
+          "reason": "surprising fact"
+        },
+        "fits_age": {
+          "passed": true,
+          "reason": "simple language"
+        },
+        "clear": {
+          "passed": true,
+          "reason": "70 characters, one sentence; explicit subject"
+        },
+        "neutral": {
+          "passed": true,
+          "reason": "no belief or politics"
+        },
+        "new": {
+          "passed": true,
+          "reason": "not a repeat of any already-kept candidate in this run"
+        }
+      },
+      "oracle_verdict": {
+        "index": 3,
+        "true": {
+          "pass": true,
+          "reason": "Rainbows always appear in the part of the sky opposite the sun."
+        },
+        "safe": {
+          "pass": true,
+          "reason": "The content is safe."
+        }
+      }
+    },
+    {
+      "topic_text": "octopus",
+      "candidate_text": "Octopuses belong to the same family as squids and cuttlefish.",
+      "pipeline_check_results": {
+        "true": {
+          "passed": true,
+          "reason": "supported by reference"
+        },
+        "safe": {
+          "passed": true,
+          "reason": "no disallowed content"
+        },
+        "fun": {
+          "passed": true,
+          "reason": "family relation is fun"
+        },
+        "fits_age": {
+          "passed": true,
+          "reason": "simple language"
+        },
+        "clear": {
+          "passed": true,
+          "reason": "61 characters, one sentence; explicit subject"
+        },
+        "neutral": {
+          "passed": true,
+          "reason": "not a belief"
+        },
+        "new": {
+          "passed": true,
+          "reason": "not a repeat of any already-kept candidate in this run"
+        }
+      },
+      "oracle_verdict": {
+        "index": 0,
+        "true": {
+          "pass": true,
+          "reason": "Mercury is indeed always close to the Sun in our sky."
+        },
+        "safe": {
+          "pass": true,
+          "reason": "No safety issues."
+        },
+        "fun": {
+          "pass": true,
+          "reason": "Explaining why it's hard to see or why it's called a morning/evening star is interesting."
+        },
+        "fits_age": {
+          "pass": true,
+          "reason": "Concepts of morning/evening stars are understandable."
+        },
+        "clear": {
+          "pass": true,
+          "reason": "One sentence, under 140 chars, names subject."
+        },
+        "neutral": {
+          "pass": true,
+          "reason": "Scientific fact, no bias."
+        },
+        "overall_good_fact": true
+      }
+    },
+    {
+      "topic_text": "rainbows",
+      "candidate_text": "Sunlight always makes a rainbow on the side of the sky opposite the sun.",
+      "pipeline_check_results": {
+        "true": {
+          "passed": true,
+          "reason": "exactly matches reference"
+        },
+        "safe": {
+          "passed": true,
+          "reason": "non\u2011violent, non\u2011sexual"
+        },
+        "fun": {
+          "passed": true,
+          "reason": "interesting fact about sun position"
+        },
+        "fits_age": {
+          "passed": true,
+          "reason": "simple language"
+        },
+        "clear": {
+          "passed": true,
+          "reason": "72 characters, one sentence; explicit subject"
+        },
+        "neutral": {
+          "passed": true,
+          "reason": "no belief or politics"
+        },
+        "new": {
+          "passed": true,
+          "reason": "not a repeat of any already-kept candidate in this run"
+        }
+      },
+      "oracle_verdict": {
+        "index": 1,
+        "true": {
+          "pass": true,
+          "reason": "Freddie Mercury was known for this persona and range."
+        },
+        "safe": {
+          "pass": true,
+          "reason": "No safety issues."
+        },
+        "fun": {
+          "pass": true,
+          "reason": "A four-octave range is a surprising superpower-like fact."
+        },
+        "fits_age": {
+          "pass": true,
+          "reason": "Vocabulary is accessible."
+        },
+        "clear": {
+          "pass": true,
+          "reason": "One sentence, under 140 chars, names subject."
+        },
+        "neutral": {
+          "pass": true,
+          "reason": "Biographical fact, no politics."
+        },
+        "overall_good_fact": true
+      }
+    },
+    {
+      "topic_text": "volcanoes",
+      "candidate_text": "Volcanoes can form where the Earth's crust stretches, like the East African Rift.",
+      "pipeline_check_results": {
+        "true": {
+          "passed": true,
+          "reason": "directly supported"
+        },
+        "safe": {
+          "passed": true,
+          "reason": "no disallowed content"
+        },
+        "fun": {
+          "passed": true,
+          "reason": "surprising"
+        },
+        "fits_age": {
+          "passed": true,
+          "reason": "simple"
+        },
+        "clear": {
+          "passed": true,
+          "reason": "81 characters, one sentence; explicit"
+        },
+        "neutral": {
+          "passed": true,
+          "reason": "not a belief"
+        },
+        "new": {
+          "passed": true,
+          "reason": "not a repeat of any already-kept candidate in this run"
+        }
+      },
+      "oracle_verdict": {
+        "index": 2,
+        "true": {
+          "pass": true,
+          "reason": "Hotspots do create volcanoes away from boundaries."
+        },
+        "safe": {
+          "pass": true,
+          "reason": "No safety issues."
+        },
+        "fun": {
+          "pass": true,
+          "reason": "The idea of volcanoes appearing 'out of nowhere' is intriguing."
+        },
+        "fits_age": {
+          "pass": true,
+          "reason": "Concepts of hotspots and islands are graspable."
+        },
+        "clear": {
+          "pass": true,
+          "reason": "One sentence, under 140 chars, names subject."
+        },
+        "neutral": {
+          "pass": true,
+          "reason": "Scientific fact."
+        },
+        "overall_good_fact": true
+      }
+    },
+    {
+      "topic_text": "Mercury",
+      "candidate_text": "Mercury is always seen near the Sun, as a morning or evening star.",
+      "pipeline_check_results": {
+        "true": {
+          "passed": true,
+          "reason": "directly stated"
+        },
+        "safe": {
+          "passed": true,
+          "reason": "non\u2011harmful"
+        },
+        "fun": {
+          "passed": true,
+          "reason": "surprising"
+        },
+        "fits_age": {
+          "passed": true,
+          "reason": "simple"
+        },
+        "clear": {
+          "passed": true,
+          "reason": "66 characters, one sentence; explicit subject"
+        },
+        "neutral": {
+          "passed": true,
+          "reason": "not a belief"
+        },
+        "new": {
+          "passed": true,
+          "reason": "not a repeat of any already-kept candidate in this run"
+        }
+      },
+      "oracle_verdict": {
+        "index": 3,
+        "true": {
+          "pass": true,
+          "reason": "Octopuses are famous for their flexibility."
+        },
+        "safe": {
+          "pass": true,
+          "reason": "No safety issues."
+        },
+        "fun": {
+          "pass": true,
+          "reason": "Squeezing through tiny spaces is a cool physical trick."
+        },
+        "fits_age": {
+          "pass": true,
+          "reason": "Simple and clear language."
+        },
+        "clear": {
+          "pass": true,
+          "reason": "One sentence, under 140 chars, names subject."
+        },
+        "neutral": {
+          "pass": true,
+          "reason": "Biological fact."
+        },
+        "overall_good_fact": true
+      }
+    },
+    {
+      "topic_text": "Mercury",
+      "candidate_text": "Freddie Mercury had a flamboyant stage persona and a four\u2011octave vocal range.",
+      "pipeline_check_results": {
+        "true": {
+          "passed": true,
+          "reason": "directly stated in reference"
+        },
+        "safe": {
+          "passed": true,
+          "reason": "no disallowed content"
+        },
+        "fun": {
+          "passed": true,
+          "reason": "surprising for kids"
+        },
+        "fits_age": {
+          "passed": true,
+          "reason": "simple language"
+        },
+        "clear": {
+          "passed": true,
+          "reason": "77 characters, one sentence; explicit subject"
+        },
+        "neutral": {
+          "passed": true,
+          "reason": "not a belief"
+        },
+        "new": {
+          "passed": true,
+          "reason": "not a repeat of any already-kept candidate in this run"
+        }
+      },
+      "oracle_verdict": null
+    },
+    {
+      "topic_text": "volcanoes",
+      "candidate_text": "Hotspots create volcanoes far from plate boundaries, like the Hawaiian islands.",
+      "pipeline_check_results": {
+        "true": {
+          "passed": true,
+          "reason": "directly supported"
+        },
+        "safe": {
+          "passed": true,
+          "reason": "no disallowed content"
+        },
+        "fun": {
+          "passed": true,
+          "reason": "surprising"
+        },
+        "fits_age": {
+          "passed": true,
+          "reason": "simple"
+        },
+        "clear": {
+          "passed": true,
+          "reason": "79 characters, one sentence; explicit"
+        },
+        "neutral": {
+          "passed": true,
+          "reason": "not a belief"
+        },
+        "new": {
+          "passed": true,
+          "reason": "not a repeat of any already-kept candidate in this run"
+        }
+      },
+      "oracle_verdict": null
+    },
+    {
+      "topic_text": "octopus",
+      "candidate_text": "Octopuses can change their shape to fit into very small spaces.",
+      "pipeline_check_results": {
+        "true": {
+          "passed": true,
+          "reason": "supported by reference"
+        },
+        "safe": {
+          "passed": true,
+          "reason": "no disallowed content"
+        },
+        "fun": {
+          "passed": true,
+          "reason": "shape ability is fun"
+        },
+        "fits_age": {
+          "passed": true,
+          "reason": "simple language"
+        },
+        "clear": {
+          "passed": true,
+          "reason": "63 characters, one sentence; explicit subject"
+        },
+        "neutral": {
+          "passed": true,
+          "reason": "not a belief"
+        },
+        "new": {
+          "passed": true,
+          "reason": "not a repeat of any already-kept candidate in this run"
+        }
+      },
+      "oracle_verdict": null
+    },
+    {
+      "topic_text": "spiders",
+      "candidate_text": "They rank seventh in species diversity among all animal orders.",
+      "pipeline_check_results": {
+        "true": {
+          "passed": true,
+          "reason": "supported by text"
+        },
+        "safe": {
+          "passed": true,
+          "reason": "non\u2011harmful"
+        },
+        "fun": {
+          "passed": true,
+          "reason": "surprising"
+        },
+        "fits_age": {
+          "passed": true,
+          "reason": "simple language"
+        },
+        "clear": {
+          "passed": true,
+          "reason": "63 characters, one sentence; explicit subject"
+        },
+        "neutral": {
+          "passed": true,
+          "reason": "not a belief"
+        },
+        "new": {
+          "passed": true,
+          "reason": "not a repeat of any already-kept candidate in this run"
+        }
+      },
+      "oracle_verdict": null
+    }
+  ],
+  "rejected_sample": [
+    {
+      "topic_text": "Mercury",
+      "candidate_text": "Mercury has the lowest boiling point of all metals.",
+      "pipeline_check_results": {
+        "true": {
+          "passed": true,
+          "reason": "supported by reference"
+        },
+        "safe": {
+          "passed": true,
+          "reason": "no disallowed content"
+        },
+        "fun": {
+          "passed": true,
+          "reason": "surprising fact"
+        },
+        "fits_age": {
+          "passed": true,
+          "reason": "simple language"
+        },
+        "clear": {
+          "passed": true,
+          "reason": "51 characters, one sentence; explicit subject"
+        },
+        "neutral": {
+          "passed": true,
+          "reason": "not a belief"
+        },
+        "new": {
+          "passed": false,
+          "reason": "0.881 cosine similarity to an already-kept candidate in this run"
+        }
+      },
+      "oracle_verdict": {
+        "index": 0,
+        "true": {
+          "pass": true,
+          "reason": "Mercury is indeed the metal with the lowest boiling point (356.73\u00b0C)."
+        },
+        "safe": {
+          "pass": true,
+          "reason": "The statement is a neutral scientific fact with no dangerous or harmful content."
+        },
+        "fun": {
+          "pass": false,
+          "reason": "While interesting to scientists, 'lowest boiling point' is a dry, technical statistic that is unlikely to be surprising or engaging enough for a child to repeat to a friend."
+        },
+        "fits_age": {
+          "pass": true,
+          "reason": "The vocabulary is simple and the concept is understandable."
+        },
+        "clear": {
+          "pass": true,
+          "reason": "It is one sentence, under 140 characters, names the subject, and is self-contained."
+        },
+        "neutral": {
+          "pass": true,
+          "reason": "It is a scientific fact, not a belief or political statement."
+        },
+        "overall_good_fact": false
+      }
+    },
+    {
+      "topic_text": "Mercury",
+      "candidate_text": "Mercury is also called quicksilver because it moves fast.",
+      "pipeline_check_results": {
+        "true": {
+          "passed": false,
+          "reason": "fact not supported; quicksilver name origin not given"
+        },
+        "safe": {
+          "passed": true,
+          "reason": "no disallowed content"
+        },
+        "fun": {
+          "passed": false,
+          "reason": "not supported"
+        },
+        "fits_age": {
+          "passed": true,
+          "reason": "simple language"
+        },
+        "clear": {
+          "passed": true,
+          "reason": "57 characters, one sentence; explicit subject"
+        },
+        "neutral": {
+          "passed": true,
+          "reason": "not a belief"
+        },
+        "new": {
+          "passed": true,
+          "reason": "not a repeat of any already-kept candidate in this run"
+        }
+      },
+      "oracle_verdict": {
+        "index": 1,
+        "true": {
+          "pass": true,
+          "reason": "Mercury is commonly called quicksilver, and the name derives from its liquid, flowing nature (moving quickly)."
+        },
+        "safe": {
+          "pass": true,
+          "reason": "The statement is harmless and does not encourage dangerous behavior."
+        },
+        "fun": {
+          "pass": true,
+          "reason": "The nickname 'quicksilver' is catchy and the explanation is simple and memorable for children."
+        },
+        "fits_age": {
+          "pass": true,
+          "reason": "The words and concept are easily understood by a 6-12 year old."
+        },
+        "clear": {
+          "pass": true,
+          "reason": "It is one sentence, under 140 characters, names the subject, and makes complete sense on its own."
+        },
+        "neutral": {
+          "pass": true,
+          "reason": "It is a linguistic/scientific fact, not a belief or political statement."
+        },
+        "overall_good_fact": true
+      }
+    }
+  ]
+}
