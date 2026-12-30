@@ -106,6 +106,18 @@ real topics via `python -m pipeline.run "<topic>"`:
   Groq's actual current pricing page before the cost deliverable is finalized**, since
   it currently drives the displayed cost-per-fact numbers.
 
+## New finding not yet resolved: Vercel + torch is a real deployment blocker
+
+`shared/embeddings.py` uses `sentence-transformers` (pulls in `torch`), which is far
+over Vercel serverless functions' unzipped size limit (~250MB). Both `pipeline/` (New
+check) and `catalogue/ingest.py` (insert-time dedup) depend on it. Needs a decision
+before Vercel deployment: either (a) swap to a lightweight, dependency-free similarity
+check (e.g. character-trigram Jaccard) specifically for the deployed instance, keeping
+local-dev on the already-validated sentence-transformers path, or (b) deploy the
+catalogue/pipeline somewhere other than Vercel that doesn't have this size limit and
+use Vercel only for a thin frontend. Not yet decided or implemented — flag to the user
+when we reach the deployment step, don't silently pick one.
+
 ## Blockers / things only the user can do
 
 1. ~~OpenRouter key~~ resolved — using Groq instead (see above).

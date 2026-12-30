@@ -80,9 +80,29 @@ async def _grade_batch_openai(candidates: list[dict]) -> tuple[list[dict], dict]
     }
 
 
+CHUNK_SIZE = 5  # observed truncation when grading >~5-6 candidates in one call under
+                # qwen's tight max_tokens cap -- the model silently returns fewer
+                # results than requested rather than erroring, so chunk defensively.
+
+
 async def grade_batch(candidates: list[dict]) -> tuple[list[dict], dict]:
     """candidates: list of {"topic_text", "candidate_text", "evidence_snippet"}.
-    Returns (oracle verdicts in the same order, usage/cost info dict)."""
-    if ORACLE_BACKEND == "openai":
-        return await _grade_batch_openai(candidates)
-    return await _grade_batch_groq(candidates)
+    Returns (oracle verdicts, flattened across chunks in order; usage/cost info dict,
+    summed across chunks)."""
+    call = _grade_batch_openai if ORACLE_BACKEND == "openai" else _grade_batch_groq
+
+    all_verdicts: list[dict] = []
+    total_usage = {"prompt_tokens": 0, "completion_tokens": 0, "cost_usd": 0.0}
+    for i in range(0, len(candidates), CHUNK_SIZE):
+        chunk = candidates[i : i + CHUNK_SIZE]
+        verdicts, usage = await call(chunk)
+        if len(verdicts) != len(chunk):
+            # Known limitation, not silently hidden: surfaced in the returned usage so
+            # callers (and the eval writeup) can see when this happened.
+            total_usage.setdefault("truncated_chunks", 0)
+            total_usage["truncated_chunks"] += 1
+        all_verdicts.extend(verdicts)
+        total_usage["prompt_tokens"] += usage.get("prompt_tokens", 0)
+        total_usage["completion_tokens"] += usage.get("completion_tokens", 0)
+        total_usage["cost_usd"] += usage.get("cost_usd", 0.0)
+    return all_verdicts, total_usage

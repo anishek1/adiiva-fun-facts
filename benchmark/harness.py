@@ -53,6 +53,7 @@ async def run_benchmark() -> dict:
     all_results = {}
 
     for model in CANDIDATE_MODELS:
+        print(f"[benchmark] starting model={model}", flush=True)
         model_result = {
             "topics": {},
             "total_kept": 0,
@@ -62,9 +63,15 @@ async def run_benchmark() -> dict:
         }
 
         for topic in BENCHMARK_TOPICS:
+            print(f"[benchmark] model={model} topic={topic!r} generating+verifying...", flush=True)
             start = time.monotonic()
             run = await run_pipeline(topic, model=model)
             elapsed = time.monotonic() - start
+            print(
+                f"[benchmark] model={model} topic={topic!r} done in {elapsed:.1f}s "
+                f"kept={len(run.kept)} rejected={len(run.rejected)} cost=${run.total_cost_usd:.6f}",
+                flush=True,
+            )
 
             model_result["topics"][topic] = {
                 "kept": len(run.kept),
@@ -80,6 +87,7 @@ async def run_benchmark() -> dict:
 
             # Oracle-grade every kept fact from this run (small topic set, affordable).
             if run.kept:
+                print(f"[benchmark] model={model} topic={topic!r} oracle-grading {len(run.kept)} kept facts...", flush=True)
                 oracle_candidates = [
                     {"topic_text": r.topic_text, "candidate_text": r.candidate_text, "evidence_snippet": r.evidence_snippet}
                     for r in run.kept
@@ -88,6 +96,11 @@ async def run_benchmark() -> dict:
                 agree = sum(1 for v in verdicts if v.get("overall_good_fact") is True)
                 model_result["topics"][topic]["oracle_agreement"] = f"{agree}/{len(verdicts)}"
                 model_result["topics"][topic]["oracle_model"] = oracle_model_for(model)
+                print(f"[benchmark] model={model} topic={topic!r} oracle agreement: {agree}/{len(verdicts)}", flush=True)
+
+            # Write incrementally so a long run's progress isn't lost if interrupted.
+            all_results[model] = model_result
+            RESULTS_PATH.write_text(json.dumps(all_results, indent=2), encoding="utf-8")
 
         all_results[model] = model_result
 

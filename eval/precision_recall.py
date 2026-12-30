@@ -19,10 +19,14 @@ Methodology, stated plainly (also goes in the design note):
   note states this as a limitation rather than implying full recall is measured.
 """
 import asyncio
+import json
+import pathlib
 import random
 
 from pipeline.generate_verify import run_pipeline
 from shared import oracle
+
+DETAIL_PATH = pathlib.Path(__file__).resolve().parent / "precision_recall_detail.json"
 
 DEFAULT_EVAL_TOPICS = [
     "octopus", "volcanoes", "the moon", "Mercury", "godzilla",
@@ -59,8 +63,37 @@ async def run_eval(topics: list[str] = None, sample_size: int = SAMPLE_SIZE) -> 
     kept_good = sum(1 for v in kept_verdicts if v.get("overall_good_fact") is True)
     rejected_good = sum(1 for v in rejected_verdicts if v.get("overall_good_fact") is True)
 
-    precision = kept_good / len(kept_sample) if kept_sample else float("nan")
-    false_negative_rate = rejected_good / len(rejected_sample) if rejected_sample else 0.0
+    # Save full per-candidate detail (pipeline's own check_results alongside the
+    # oracle's independent verdict) so disagreements can actually be diagnosed, not
+    # just reported as an opaque fraction -- this was a real gap in the Part 3
+    # benchmark harness (see failure_cases.md #5).
+    detail = {
+        "kept_sample": [
+            {
+                "topic_text": r.topic_text,
+                "candidate_text": r.candidate_text,
+                "pipeline_check_results": {k: v.model_dump() for k, v in r.check_results.items()},
+                "oracle_verdict": kept_verdicts[i] if i < len(kept_verdicts) else None,
+            }
+            for i, r in enumerate(kept_sample)
+        ],
+        "rejected_sample": [
+            {
+                "topic_text": r.topic_text,
+                "candidate_text": r.candidate_text,
+                "pipeline_check_results": {k: v.model_dump() for k, v in r.check_results.items()},
+                "oracle_verdict": rejected_verdicts[i] if i < len(rejected_verdicts) else None,
+            }
+            for i, r in enumerate(rejected_sample)
+        ],
+    }
+    DETAIL_PATH.write_text(json.dumps(detail, indent=2), encoding="utf-8")
+
+    # Denominator is verdicts actually *returned*, not candidates requested -- the
+    # oracle can under-return on a chunk (see failure_cases.md #5); dividing by the
+    # requested count would silently treat "ungraded" as "graded bad".
+    precision = kept_good / len(kept_verdicts) if kept_verdicts else float("nan")
+    false_negative_rate = rejected_good / len(rejected_verdicts) if rejected_verdicts else 0.0
 
     est_true_positives = precision * len(all_kept) if kept_sample else 0
     est_false_negatives = false_negative_rate * len(all_rejected)
@@ -76,8 +109,10 @@ async def run_eval(topics: list[str] = None, sample_size: int = SAMPLE_SIZE) -> 
         "topics_evaluated": topics,
         "total_kept": len(all_kept),
         "total_rejected": len(all_rejected),
-        "kept_sample_size": len(kept_sample),
-        "rejected_sample_size": len(rejected_sample),
+        "kept_sample_requested": len(kept_sample),
+        "kept_sample_graded": len(kept_verdicts),
+        "rejected_sample_requested": len(rejected_sample),
+        "rejected_sample_graded": len(rejected_verdicts),
         "precision_estimate": round(precision, 4) if precision == precision else None,  # NaN check
         "recall_estimate": round(recall, 4) if recall == recall else None,
         "false_negative_rate_in_rejected_sample": round(false_negative_rate, 4),
