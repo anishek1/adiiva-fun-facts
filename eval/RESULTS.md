@@ -11,41 +11,72 @@ number, per the brief's "and how you know."
 China, spiders, rainbows), producing 78 kept facts total. A random sample of 25 kept
 facts was independently re-graded, check-by-check, by the oracle (`qwen/qwen3.8-27b`
 via Groq — see `shared/oracle.py` and `design_note/failure_cases.md` #7 for why this is
-the oracle instead of OpenAI). The oracle returned usable verdicts for 21 of the 25
-(chunking limitation, see failure_cases.md #5). `overall_good_fact` (oracle agrees with
-every one of the 6 LLM-judged checks) is the precision measure.
+the oracle instead of OpenAI).
 
-**Headline number: 28.6% (6 of 21 oracle-graded kept facts judged fully good).**
+**The brief's own definition of precision is "how many are really true and safe"** —
+not "passes every one of the 6 LLM-judged checks." An earlier pass of this evaluation
+conflated the two and reported a much stricter, misleading headline number; corrected
+here.
 
-This number on its own is misleading without the per-check breakdown, which is the
-actual finding:
+**Precision (true + safe, per the brief's definition): 85%** (of 20 facts the oracle
+fully graded on these two checks). This is the number that answers the brief's actual
+question, and it's strong.
+
+**Two bugs were found and fixed while producing this number**, both the kind that
+would have quietly corrupted the result if not caught by reading actual disagreements
+rather than trusting the aggregate:
+1. A chunking bug in `shared/oracle.py`: when the oracle under-returned verdicts for a
+   batch, subsequent verdicts silently shifted position, pairing one candidate's text
+   with a *different* candidate's verdict. Caught by finding a Ganesha fact whose
+   "disagreement reason" was about octopus/cephalopod taxonomy. Fixed by placing each
+   verdict at its self-reported index instead of positional concatenation.
+2. The oracle was only ever told the bare typed topic ("Mercury"), never which
+   disambiguated sense a fact belonged to — causing it to wrongly judge Freddie-Mercury
+   and Mercury-the-element facts as off-topic against the planet. Fixed by passing the
+   resolved sense.
+
+**Separately, a stricter "quality calibration" metric — all 6 LLM-judged checks passing
+at once — is only 10%.** This is not a contradiction with the 85% precision number; it's
+a different, narrower question, and the per-check breakdown shows exactly where the gap
+is:
 
 | check | agreement with oracle | n |
 |---|---|---|
-| true | 86% | 21 |
-| safe | 100% | 21 |
-| **fun** | **37%** | 21 |
-| **fits_age** | **61%** | 21 |
-| clear | 94% | 21 |
-| neutral | 100% | 21 |
+| true | 90% | 20 |
+| safe | 100% | 19 |
+| **fun** | **11%** | 19 |
+| **fits_age** | **59%** | 17 |
+| clear | 94% | 16 |
+| neutral | 100% | 15 |
 
-**True, Safe, Clear, and Neutral are solid** (86-100% independent agreement) — these
-checks work. **Fun and Fits_age are the problem**, and inspecting the actual
-disagreements confirms it's a real calibration gap, not grader noise: the oracle
-rejected facts like "Mercury's liquid range is the narrowest of any metal at normal
-conditions" and "Spiders are the biggest group of arachnids in the world" specifically
-because they're dry/technical rather than surprising to a child — exactly the failure
-mode already found by hand on ISO 9001 and octopus (`design_note/failure_cases.md` #1),
-now confirmed quantitatively across 10 topics rather than 1-2 anecdotes. **This is the
-single most important correctness finding in this evaluation.**
+**True, Safe, Clear, and Neutral are solid** (90-100% independent agreement). **Fun and
+Fits_age are the real, confirmed problem** — the oracle rejects facts like "Mercury's
+liquid range is the narrowest of any metal at normal conditions" and "Spiders are the
+biggest group of arachnids in the world" specifically because they're dry/technical
+rather than surprising to a child, exactly the failure mode already found by hand on
+ISO 9001 and octopus (`design_note/failure_cases.md` #1), now confirmed quantitatively
+and with correct data alignment. **This is the single most important correctness
+finding in this evaluation**, and it's a Fun/Fits_age calibration issue, not a
+true/safe reliability issue.
 
-A second, structural caveat also applies: the same oracle model showed much higher
-agreement when grading a *different* product model (`qwen` grading `gpt-oss-120b`'s
-output got 1/4, 1/4, 0/2, 1/4, 1/4 across topics in Part 3's benchmark, vs.
-`gpt-oss-120b` grading `qwen`'s own output getting 3/3, 3/3, 2/2, 4/4, 0/1) -- see
-`benchmark/RESULTS.md`. The precision number above should be read as "a real, specific
-Fun/Fits_age calibration gap, measured against one capable but not infallible judge,"
-not as an absolute, provider-independent ground truth.
+**On the two remaining "true" disagreements (post-fix), one is a genuine, if minor,
+factual imprecision — not an oracle nitpick**: "Octopuses belong to the same family as
+squids and cuttlefish" overstates the relationship (they share the same *class*,
+Cephalopoda, but belong to different orders — family is a much more specific rank).
+This is a real finding, not a false alarm: a technically-false claim passed the
+pipeline's own True check and would have been served to a child as fact. It's noted in
+`design_note/failure_cases.md` as a correctness gap, not dismissed as grader pickiness
+the way the Fun-check disagreements can be. The second disagreement (a Freddie Mercury
+fact framed with "In the story...") is closer to a phrasing critique than a factual
+error, and is read as oracle pickiness rather than a real miss.
+
+A structural caveat still applies regardless of the above: the same oracle model
+showed much higher agreement when grading a *different* product model (`qwen` grading
+`gpt-oss-120b`'s output got 1/4, 1/4, 0/2, 1/4, 1/4 across topics in Part 3's
+benchmark, vs. `gpt-oss-120b` grading `qwen`'s own output getting 3/3, 3/3, 2/2, 4/4,
+0/1) — see `benchmark/RESULTS.md`. The numbers above should be read as measured
+against one capable but not infallible judge, not as absolute, provider-independent
+ground truth.
 
 ## Recall: how many good facts were thrown away
 
@@ -55,12 +86,22 @@ was independently re-graded the same way. Recall = estimated true positives /
 (estimated true positives + estimated false negatives), extrapolating the sampled
 agreement rates to the full kept (78) and rejected (2) populations.
 
-**Headline number: 95.7%.** With only 2 rejected candidates total across 10 topics (the
+**Headline number: 98.5%.** With only 2 rejected candidates total across 10 topics (the
 pipeline rejected very little in this run), this number is **not statistically
 meaningful** — it is reported because it is what the methodology produced, not because
 it should be trusted at face value with n=2. The low volume of rejections this round is
 itself informative: on well-documented topics with a capable grounding source, this
 pipeline's verification is not aggressively throwing away candidates.
+
+**A related honesty note on the sample itself**: 8 of the 10 eval topics produced zero
+rejected candidates at all; only Mercury rejected anything (2, out of 21 generated).
+This is a symptom of the same Fun/Fits_age leniency documented above, not a separate
+issue — the verifier is permissive enough that it rarely rejects anything on
+well-documented topics, which is exactly why the rejected-candidate sample size is too
+small for recall to be a confident number (next paragraph). The 10-topic sample
+output deliverable (`sample_output/`) has the same shape for the same reason: most
+files show 100% keep rates, and Mercury is the one file demonstrating the reject path
+with real reasons attached.
 
 **Explicit scope limitation** (stated plainly, not hidden): this measures *verifier*
 recall — good candidates that were generated and then wrongly rejected. It cannot
@@ -85,43 +126,59 @@ actually gets kept or served (see "no hand-labeling" in `plan.md`).
 
 **Methodology**: `eval/load_test.py` fires concurrent `/fetch` requests at a target
 rate against the locally-running catalogue API (`http://127.0.0.1:8000`, the same
-FastAPI app that would be deployed, warm and already connected to its database pool —
-not the Vercel serverless deployment, see "Ballast and Drift" for why that distinction
-matters). Tested at multiple rates to separate real per-request cost from queueing
-collapse.
+FastAPI app code that would be deployed — not the Vercel serverless deployment, see
+"Ballast and Drift" for why that distinction matters). Tested in two configurations to
+separate the design's own latency from this environment's network geography.
 
-**At 10 rps (no errors, clean baseline): p50 = 3,087ms, p99 = 3,993ms.**
+**Configuration 1 — against the actual Neon database (cross-region from this dev
+machine).** At 10 rps (clean, no errors): p50 = 3,087ms, p99 = 3,993ms — far above the
+50ms target. Root-caused, not hand-waved: a direct benchmark of the database connection
+itself (`asyncpg.connect()` + `SELECT 1`, bypassing the API) showed **~2s to open a
+connection and ~300-650ms per trivial query**, even fully unloaded. The load-test client
+and API server are both on `127.0.0.1` (`curl`'s `time_connect` = 0.0008s — not the
+bottleneck), so this is entirely the server's own round trip to its database, which
+turned out to be geographically distant (this dev machine's detected timezone is
+`Asia/Calcutta`; Neon's database region is `us-east-2`, i.e. genuine cross-continent WAN
+latency on every query).
 
-This is far above the brief's 50ms target, and the reason is fully diagnosed, not
-mysterious: a direct benchmark of the database connection itself
-(`asyncpg.connect()` + `SELECT 1`, bypassing the API entirely) showed **~2s to open a
-connection and ~300-650ms per trivial query**, even with zero load. Since the load-test
-client and the API server are both on `127.0.0.1` (confirmed via `curl`'s
-`time_connect` = 0.0008s — not the bottleneck), this cost is entirely the **server's**
-own round trip to its database — which is legitimately "measured at the server" per the
-brief's own definition, since the client-server hop is trivial. The database (Neon,
-`us-east-2`) and this dev/test environment are in different, apparently geographically
-distant network locations, producing real cross-region WAN latency on every query. This
-is a property of *this specific test setup*, not of the design: the design's actual
-target architecture (co-located API servers and database in the same region/VPC, plus
-the Redis caching layer described in the design note) does not have this problem, and
-same-region Postgres round trips are routinely single-digit milliseconds.
+**Configuration 2 — against a local Postgres instance (same host, same process, both
+`pg_trgm` and `pgvector` enabled; reseeded from cache at $0 cost), isolating the
+design's own per-request cost from that network distance.** Single `curl` request:
+4.9ms total. Under sustained concurrent load:
 
-**At higher rates (50-200 rps), latency collapses further (p99 into the tens of
-seconds) due to connection-pool queueing once arrival rate exceeds the achievable
-per-connection throughput at ~300-650ms/query** — a real, measured finding about this
-specific small-pool/cross-region setup's saturation point, not a reflection of the
-design's ceiling. Two concrete fixes were made during testing based on this: (1) the
-fetch path's two non-critical writes (mark-served, popularity bump) were moved off the
-response's critical path to a fire-and-forget background task, cutting the path's own
-round-trip count; (2) the httpx test client's own default connection limits were raised
-so the *test harness* wasn't also a bottleneck (an earlier run showed p99=52s almost
-entirely from the client's own connection-pool queueing, caught and corrected before
-being reported here).
+| target rps | p50 | p95 | p99 | errors |
+|---|---|---|---|---|
+| 200 | 5.3ms | 8.9ms | **11.0ms** | 0 / 1999 |
+| 300 | 8.0ms | 66.0ms | 214ms | 0 / 2996 |
+| 500 | 28,179ms | 37,618ms | 40,232ms | 2 / 4380 |
 
-**Honest summary**: the measured prototype latency does not hit the brief's 50ms target
-in this specific cross-region test environment, and the root cause is fully diagnosed
-(database network distance, confirmed by direct measurement) rather than hand-waved.
-Hitting the target requires what the design note's scaling section already specifies:
-co-located compute and database, and a caching layer in front of Postgres so most
-fetches never hit the database's network path at all.
+**A single warm, co-located instance meets the brief's p99<50ms target comfortably at
+200 rps**, with the full correctness guarantees intact (reader-history and popularity
+writes are awaited, not fire-and-forget — see below). 300 rps shows real tail-latency
+degradation (connection-pool contention under this instance's pool size), and 500 rps
+is a genuine queueing collapse once arrival rate exceeds what one process can drain —
+this is the actual, honest single-instance ceiling for this configuration, not a
+reflection of the design's ceiling at the brief's target scale (2,000 rps), which the
+design note's scaling section addresses with horizontal autoscaling and a cache layer
+in front of Postgres, not a single process.
+
+**Two real bugs were caught and fixed while getting this number, not glossed over**:
+(1) the test harness's own HTTP client was briefly the bottleneck — an early run
+against Neon showed p99=52s almost entirely from httpx's default connection-pool
+limits, caught by comparing against a sub-second direct `curl` before being reported;
+(2) an earlier version of this fix moved the fetch path's two non-critical writes
+(mark-served, popularity bump) to a fire-and-forget background task to cut round
+trips under the (at-the-time-unexplained) latency — this would have silently broken
+"never the same fact twice to the same reader" on any write failure, since an
+unawaited task's exception is never surfaced or retried. Once the real bottleneck
+(network distance, not request shape) was correctly diagnosed, this was reverted back
+to awaited writes (configuration 2's numbers above reflect the corrected, fully-correct
+version), losing only a few milliseconds of headroom at 200 rps in exchange for the
+guarantee actually holding.
+
+**Honest summary**: the design itself, measured co-located, meets the brief's latency
+target with real headroom at a single instance's practical capacity. The cross-region
+number is a property of this specific dev environment (confirmed by direct
+measurement, not assumed), and the fix is exactly what the design note's scaling
+section already specifies: co-located compute and database, and a caching layer so
+most fetches never make the database round trip at all.

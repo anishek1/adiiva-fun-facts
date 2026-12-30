@@ -22,7 +22,27 @@ interesting." Should be checked against the oracle-graded Fun agreement rate
 specifically, not just overall precision, since this looks like a single-check
 calibration issue rather than a general quality problem.
 
-## 2. The grounding override trades recall for precision, by design — and it shows
+## 2. A genuine factual imprecision passed the True check (not just an oracle nitpick)
+
+Independently re-grading a sample of kept facts (see `eval/RESULTS.md`) turned up one
+real, if minor, factual error: "Octopuses belong to the same family as squids and
+cuttlefish" overstates the relationship. Octopuses, squids, and cuttlefish share the
+same *class* (Cephalopoda) but belong to different *orders* — family is a much more
+specific taxonomic rank than either. The pipeline's own True check marked this
+"exactly matches reference," and it would have been served to a child as a correct
+fact. This is distinct from the Fun-check findings above: it is a genuine correctness
+miss, not a subjective-calibration disagreement, and it is the most important finding
+in this list for exactly that reason — a false fact is a worse failure than a boring
+one.
+
+**Next step**: the model appears to be generalizing/rounding a precise taxonomic
+relationship into looser everyday language ("family" used colloquially rather than as
+the technical rank). A targeted fix: when the source text contains taxonomic rank
+words (phylum, class, order, family, genus, species), instruct the verifier to check
+rank-word usage literally against the source rather than treating it as paraphrase-safe
+language.
+
+## 3. The grounding override trades recall for precision, by design — and it shows
 
 The rule-based check (does the cited evidence snippet appear verbatim in the source
 text?) rejected "Mercury has a very thin atmosphere" purely because the model
@@ -37,7 +57,7 @@ but doesn't quote precisely.
 adds an explicit "paraphrased, not quoted" flag to the evidence record — keeps
 auditability (the reviewer sees the caveat) while recovering some recall.
 
-## 3. Disambiguation sense-detection is a heuristic, not a structured parse
+## 4. Disambiguation sense-detection is a heuristic, not a structured parse
 
 Senses for an ambiguous name are inferred from top Wikipedia search results minus the
 first hit, capped at 3. This worked cleanly on "Mercury" (planet / Freddie Mercury /
@@ -48,7 +68,7 @@ unusual link structure, or senses that don't rank highly in plain full-text sear
 API's wikitext or the page's internal links with description context) instead of
 re-using the general search endpoint as a proxy.
 
-## 4. Candidate diversity is limited when facts are drawn from one dense sentence
+## 5. Candidate diversity is limited when facts are drawn from one dense sentence
 
 Several kept Godzilla facts ("33 Japanese films... five American films... video games,
 novels, comics...") were all sub-claims of a single Wikipedia sentence. Each is
@@ -61,22 +81,42 @@ fewer than 10 kept facts overall.
 candidates whose evidence snippet overlaps heavily with an already-kept candidate's
 snippet, separate from the semantic-similarity New check.
 
-## 5. Oracle grading silently under-returns results under a tight token cap
+## 6. The oracle-grading harness had two real bugs that would have corrupted results silently
 
-When asked to grade more than ~5-6 candidates in a single call, the `qwen/qwen3.8-27b`
-oracle (constrained to a ~900-token completion cap by this account's rate limit — see
-#6) sometimes returned fewer verdicts than candidates submitted, without erroring.
-Caught during the Part 3 benchmark run (requested grading for 10 kept facts, got 4
-verdicts back). Fixed for the precision/recall evaluation path by chunking oracle
-requests to 5 candidates per call (`shared/oracle.py`); the Part 3 benchmark harness's
-own internal oracle calls were not all re-run under the fix, so its agreement fractions
-should be read as "N graded out of M requested," not "M graded."
+Found by reading actual disagreement reasons rather than trusting the aggregate
+number — a discipline worth naming explicitly, since both bugs would have passed
+unnoticed otherwise:
 
-**Next step**: apply the same chunking to every oracle call site, and add an explicit
-assertion that verdict count matches candidate count, failing loudly instead of
-quietly under-counting.
+1. **Silent under-returning.** When asked to grade more than ~5-6 candidates in a
+   single call, the `qwen/qwen3.8-27b` oracle (constrained to a ~900-token completion
+   cap by this account's rate limit — see #7) sometimes returned fewer verdicts than
+   candidates submitted, without erroring. Caught during the Part 3 benchmark run
+   (requested grading for 10 kept facts, got 4 verdicts back).
+2. **Index misalignment from under-returning, compounding #1.** The initial fix for
+   #1 (chunking requests to 5 candidates) still concatenated each chunk's verdicts
+   positionally. If a chunk under-returned, every verdict after that point silently
+   shifted by the shortfall, pairing one candidate's text with a *different*
+   candidate's verdict. This was not a theoretical risk — it was caught directly: a
+   Ganesha fact's recorded "disagreement reason" was about octopus/squid/cuttlefish
+   taxonomy, which made no sense until the misalignment was traced. Fixed by placing
+   each verdict at its own self-reported `index` within the chunk (the oracle was
+   always asked to echo this; the bug was never using it), with missing slots left as
+   `None` rather than silently shifting everything after them.
 
-## 6. Groq's free/on-demand tier has per-model rate limits that constrain throughput
+A third, related issue (not a bug, but a real gap) was also found this way: the oracle
+was only ever told the bare typed topic ("Mercury"), never which disambiguated sense a
+fact belonged to, causing it to wrongly judge Freddie-Mercury and Mercury-the-element
+facts as off-topic against the planet. Fixed by passing the resolved sense.
+
+The Part 3 benchmark harness's own separate oracle-calling code (`benchmark/harness.py`)
+was **not** retroactively fixed for any of this, since it predates the discovery — its
+agreement fractions should still be read with the original caveat ("N graded of M
+requested"), and are not relied on for any headline number in `eval/RESULTS.md`.
+
+**Next step**: consolidate all oracle-calling code paths onto the single, now-fixed
+`shared/oracle.grade_batch`, so a future bug fix only needs to happen once.
+
+## 7. Groq's free/on-demand tier has per-model rate limits that constrain throughput
 
 `qwen/qwen3.8-27b` rejected any single request whose expected output exceeded roughly
 1000 output-tokens-per-minute outright — a hard account-level limit, not a quality or
@@ -92,7 +132,7 @@ single-request cost and quality — Part 3's recommendation should be qualified 
 models are actually capable of 100k-kept-facts/day on an affordable tier, not just which
 scores best per-request.
 
-## 7. The evaluation oracle isn't from a third provider
+## 8. The evaluation oracle isn't from a third provider
 
 The original plan was an OpenAI model as the independent oracle (a different lab than
 the Groq-hosted product models). The `OPENAI_API_KEY` present in this environment had
@@ -107,7 +147,7 @@ models it's grading.
 `shared/oracle.py` (interface unchanged) and re-run the evaluation for a cleaner
 provider separation.
 
-## 8. Safety sensitivity tagging never actually fires
+## 9. Safety sensitivity tagging never actually fires
 
 Checked across all 80 candidates in the final 10-topic sample output: **zero** carry
 any `safety_sensitivity` tag, despite the verifier prompt explicitly asking for tags
@@ -128,7 +168,7 @@ verification prompt handles it as a side effect. Likely fix: a dedicated tagging
 showing a tagged borderline case) rather than bundling it into the general Safe check's
 output.
 
-## 9. Known simplifications, not yet production-grade
+## 10. Known simplifications, not yet production-grade
 
 - The seeded synonym dictionary (`catalogue/synonyms.py`) is a short hand-written list
   (e.g. cow→cattle), not a general thesaurus — fine to demonstrate the mechanism at

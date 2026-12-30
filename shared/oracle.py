@@ -42,9 +42,18 @@ For each check output {"pass": bool, "reason": "short reason"}.
 Output strict JSON: {"results": [{"index": 0, "true": {...}, "safe": {...}, "fun": {...}, "fits_age": {...}, "clear": {...}, "neutral": {...}, "overall_good_fact": bool}, ...]} with exactly one entry per candidate, in the same order given. overall_good_fact should be true only if the candidate passes every check."""
 
 
+def _candidate_topic_label(c: dict) -> str:
+    """Use the disambiguated sense when we have one ("Freddie Mercury"), not the bare
+    typed topic ("Mercury") -- passing only the bare name caused the oracle to grade
+    Freddie-Mercury/Mercury-the-element facts as wrong-topic against the planet, a real
+    bug found by inspecting actual disagreements rather than trusting the aggregate
+    number (see eval/RESULTS.md)."""
+    return c.get("resolved_topic") or c["topic_text"]
+
+
 async def _grade_batch_groq(candidates: list[dict]) -> tuple[list[dict], dict]:
     payload = [
-        {"index": i, "topic": c["topic_text"], "text": c["candidate_text"], "evidence_snippet": c.get("evidence_snippet", "")}
+        {"index": i, "topic": _candidate_topic_label(c), "text": c["candidate_text"], "evidence_snippet": c.get("evidence_snippet", "")}
         for i, c in enumerate(candidates)
     ]
     parsed, cost, usage = await groq_client.chat_json(
@@ -59,7 +68,7 @@ async def _grade_batch_openai(candidates: list[dict]) -> tuple[list[dict], dict]
 
     client = AsyncOpenAI(api_key=os.environ["OPENAI_API_KEY"])
     payload = [
-        {"index": i, "topic": c["topic_text"], "text": c["candidate_text"], "evidence_snippet": c.get("evidence_snippet", "")}
+        {"index": i, "topic": _candidate_topic_label(c), "text": c["candidate_text"], "evidence_snippet": c.get("evidence_snippet", "")}
         for i, c in enumerate(candidates)
     ]
     resp = await client.chat.completions.create(
@@ -91,17 +100,30 @@ async def grade_batch(candidates: list[dict]) -> tuple[list[dict], dict]:
     summed across chunks)."""
     call = _grade_batch_openai if ORACLE_BACKEND == "openai" else _grade_batch_groq
 
-    all_verdicts: list[dict] = []
+    all_verdicts: list[dict | None] = []
     total_usage = {"prompt_tokens": 0, "completion_tokens": 0, "cost_usd": 0.0}
     for i in range(0, len(candidates), CHUNK_SIZE):
         chunk = candidates[i : i + CHUNK_SIZE]
         verdicts, usage = await call(chunk)
-        if len(verdicts) != len(chunk):
-            # Known limitation, not silently hidden: surfaced in the returned usage so
-            # callers (and the eval writeup) can see when this happened.
+
+        # Place each verdict at its self-reported "index" within this chunk, not by
+        # concatenation position. A naive extend() here was a real, confirmed bug: if
+        # a chunk under-returns (see CHUNK_SIZE note above), every verdict from every
+        # later chunk silently shifts by the shortfall, pairing candidate N's text
+        # with a completely unrelated candidate's verdict (caught by inspecting an
+        # actual disagreement that cited octopus/cephalopod taxonomy while grading a
+        # Ganesha fact -- see eval/RESULTS.md). Missing/invalid indices become None
+        # rather than being dropped, so positions never shift.
+        slot = [None] * len(chunk)
+        for v in verdicts:
+            idx = v.get("index")
+            if isinstance(idx, int) and 0 <= idx < len(chunk):
+                slot[idx] = v
+        if any(s is None for s in slot):
             total_usage.setdefault("truncated_chunks", 0)
             total_usage["truncated_chunks"] += 1
-        all_verdicts.extend(verdicts)
+        all_verdicts.extend(slot)
+
         total_usage["prompt_tokens"] += usage.get("prompt_tokens", 0)
         total_usage["completion_tokens"] += usage.get("completion_tokens", 0)
         total_usage["cost_usd"] += usage.get("cost_usd", 0.0)

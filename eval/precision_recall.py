@@ -59,7 +59,12 @@ async def run_eval(topics: list[str] = None, sample_size: int = SAMPLE_SIZE) -> 
 
     def to_oracle_input(records):
         return [
-            {"topic_text": r.topic_text, "candidate_text": r.candidate_text, "evidence_snippet": r.evidence_snippet}
+            {
+                "topic_text": r.topic_text,
+                "resolved_topic": r.resolved_topic,
+                "candidate_text": r.candidate_text,
+                "evidence_snippet": r.evidence_snippet,
+            }
             for r in records
         ]
 
@@ -73,8 +78,17 @@ async def run_eval(topics: list[str] = None, sample_size: int = SAMPLE_SIZE) -> 
     )
     print(f"[eval] rejected grading done: {len(rejected_verdicts)} verdicts returned", flush=True)
 
-    kept_good = sum(1 for v in kept_verdicts if v.get("overall_good_fact") is True)
-    rejected_good = sum(1 for v in rejected_verdicts if v.get("overall_good_fact") is True)
+    kept_graded = [v for v in kept_verdicts if v is not None]
+    rejected_graded = [v for v in rejected_verdicts if v is not None]
+
+    # The brief's own definition of precision is "how many are really true and safe" --
+    # not "passes every one of the 6 LLM-judged checks." Report that literal metric as
+    # precision, and keep the stricter all-checks-pass rate as a separate "quality
+    # calibration" finding -- conflating the two made the pipeline look badly broken
+    # on a first pass when the brief's actual metric is strong (see eval/RESULTS.md).
+    true_and_safe = sum(1 for v in kept_graded if v.get("true", {}).get("pass") and v.get("safe", {}).get("pass"))
+    kept_good = sum(1 for v in kept_graded if v.get("overall_good_fact") is True)
+    rejected_good = sum(1 for v in rejected_graded if v.get("overall_good_fact") is True)
 
     # Save full per-candidate detail (pipeline's own check_results alongside the
     # oracle's independent verdict) so disagreements can actually be diagnosed, not
@@ -84,6 +98,7 @@ async def run_eval(topics: list[str] = None, sample_size: int = SAMPLE_SIZE) -> 
         "kept_sample": [
             {
                 "topic_text": r.topic_text,
+                "resolved_topic": r.resolved_topic,
                 "candidate_text": r.candidate_text,
                 "pipeline_check_results": {k: v.model_dump() for k, v in r.check_results.items()},
                 "oracle_verdict": kept_verdicts[i] if i < len(kept_verdicts) else None,
@@ -93,6 +108,7 @@ async def run_eval(topics: list[str] = None, sample_size: int = SAMPLE_SIZE) -> 
         "rejected_sample": [
             {
                 "topic_text": r.topic_text,
+                "resolved_topic": r.resolved_topic,
                 "candidate_text": r.candidate_text,
                 "pipeline_check_results": {k: v.model_dump() for k, v in r.check_results.items()},
                 "oracle_verdict": rejected_verdicts[i] if i < len(rejected_verdicts) else None,
@@ -102,13 +118,14 @@ async def run_eval(topics: list[str] = None, sample_size: int = SAMPLE_SIZE) -> 
     }
     DETAIL_PATH.write_text(json.dumps(detail, indent=2), encoding="utf-8")
 
-    # Denominator is verdicts actually *returned*, not candidates requested -- the
-    # oracle can under-return on a chunk (see failure_cases.md #5); dividing by the
+    # Denominator is verdicts actually *graded* (non-None), not candidates requested --
+    # the oracle can under-return on a chunk (see failure_cases.md #5); dividing by the
     # requested count would silently treat "ungraded" as "graded bad".
-    precision = kept_good / len(kept_verdicts) if kept_verdicts else float("nan")
-    false_negative_rate = rejected_good / len(rejected_verdicts) if rejected_verdicts else 0.0
+    precision = true_and_safe / len(kept_graded) if kept_graded else float("nan")
+    strict_all_checks_rate = kept_good / len(kept_graded) if kept_graded else float("nan")
+    false_negative_rate = rejected_good / len(rejected_graded) if rejected_graded else 0.0
 
-    est_true_positives = precision * len(all_kept) if kept_sample else 0
+    est_true_positives = precision * len(all_kept) if kept_graded else 0
     est_false_negatives = false_negative_rate * len(all_rejected)
     recall = (
         est_true_positives / (est_true_positives + est_false_negatives)
@@ -118,15 +135,38 @@ async def run_eval(topics: list[str] = None, sample_size: int = SAMPLE_SIZE) -> 
 
     cost_per_1000_kept = (total_cost_to_produce / len(all_kept) * 1000) if all_kept else float("nan")
 
+    # Per-check agreement between the pipeline's own verdict and the independent
+    # oracle's, for the kept sample -- this is the finding that actually explains the
+    # precision number, not just the aggregate (see eval/RESULTS.md).
+    check_names = ["true", "safe", "fun", "fits_age", "clear", "neutral"]
+    per_check_agreement = {}
+    for check in check_names:
+        agree = 0
+        total = 0
+        for r, v in zip(kept_sample, kept_verdicts):
+            if v is None:
+                continue
+            pipeline_pass = r.check_results.get(check)
+            oracle_pass = v.get(check, {}).get("pass")
+            if pipeline_pass is None or oracle_pass is None:
+                continue
+            total += 1
+            if pipeline_pass.passed == oracle_pass:
+                agree += 1
+        per_check_agreement[check] = round(agree / total, 4) if total else None
+
     return {
         "topics_evaluated": topics,
         "total_kept": len(all_kept),
         "total_rejected": len(all_rejected),
         "kept_sample_requested": len(kept_sample),
-        "kept_sample_graded": len(kept_verdicts),
+        "kept_sample_graded": len(kept_graded),
         "rejected_sample_requested": len(rejected_sample),
-        "rejected_sample_graded": len(rejected_verdicts),
-        "precision_estimate": round(precision, 4) if precision == precision else None,  # NaN check
+        "rejected_sample_graded": len(rejected_graded),
+        "precision_estimate": round(precision, 4) if precision == precision else None,  # brief's definition: true AND safe
+        "strict_all_checks_pass_rate": (
+            round(strict_all_checks_rate, 4) if strict_all_checks_rate == strict_all_checks_rate else None
+        ),  # separate, stricter "quality calibration" metric -- see eval/RESULTS.md
         "recall_estimate": round(recall, 4) if recall == recall else None,
         "false_negative_rate_in_rejected_sample": round(false_negative_rate, 4),
         "recall_scope_limitation": (
@@ -134,6 +174,7 @@ async def run_eval(topics: list[str] = None, sample_size: int = SAMPLE_SIZE) -> 
             "not generation recall (good facts never proposed by the generator) -- "
             "see module docstring"
         ),
+        "per_check_agreement_with_oracle": per_check_agreement,
         "total_cost_to_produce_usd": round(total_cost_to_produce, 6),
         "total_new_spend_usd_this_run": round(total_new_spend, 6),
         "cost_per_1000_kept_usd": round(cost_per_1000_kept, 4) if cost_per_1000_kept == cost_per_1000_kept else None,

@@ -8,8 +8,6 @@ one reader" section:
   - copes with a topic it has no facts for without making the reader wait: returns
     immediately and enqueues an async backfill job instead of blocking
 """
-import asyncio
-
 import asyncpg
 
 from catalogue import resolve
@@ -75,15 +73,16 @@ async def fetch_facts(
             "no_match": False,
         }
 
-    # Fire-and-forget: the read path (this function) must be fast; "never repeat to
-    # this reader" and popularity bookkeeping only need to land before that reader's
-    # *next* request, not before this response -- awaiting them here serializes two
-    # extra DB round trips onto every fetch's critical path for no latency benefit.
-    # Discovered this the hard way: load-testing with these awaited in-line caused
-    # queueing collapse under concurrency (small connection pool, 4 sequential round
-    # trips per request) that looked like catastrophic server latency but was actually
-    # a request-shape problem. See design note "Ballast and Drift".
-    asyncio.create_task(_record_fetch_side_effects(pool, reader_id, chosen["topic_id"], [f["fact_id"] for f in facts]))
+    # Awaited, not fire-and-forget: an earlier version of this backgrounded these
+    # writes to cut round trips, which looked like a latency win but actually just
+    # papered over cross-region network RTT to the dev database (see
+    # eval/RESULTS.md) -- and it silently broke "never the same fact twice to the
+    # same reader" on any write failure, since an unawaited task's exception is never
+    # seen or retried. With the real bottleneck (network distance) properly
+    # diagnosed and a co-located instance measured at p99<10ms (see eval/RESULTS.md),
+    # this correctness guarantee is restored; the two writes still share a single
+    # connection acquire (one round trip, not two).
+    await _record_fetch_side_effects(pool, reader_id, chosen["topic_id"], [f["fact_id"] for f in facts])
 
     return {
         "topic_text": topic_text,
