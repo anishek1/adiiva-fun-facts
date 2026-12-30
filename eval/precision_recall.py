@@ -1,0 +1,99 @@
+"""Measured precision/recall for deliverable 6, via independent oracle grading (see
+shared/oracle.py for why it's an independent model and why this is measurement, not
+hand-labeling of the production pipeline's decisions).
+
+Methodology, stated plainly (also goes in the design note):
+- Run the real pipeline (default model) across a topic sample, collecting all kept and
+  rejected candidates it actually produced.
+- Precision: sample from the KEPT set, oracle re-grades each independently; the
+  fraction the oracle calls "overall_good_fact" is the precision estimate.
+- Recall: sample from the REJECTED set, oracle re-grades each; the fraction the oracle
+  calls good estimates the false-negative rate. Precision-sample and recall-sample
+  rates are then extrapolated to the full kept/rejected counts and combined into a
+  recall estimate (true_positives / (true_positives + false_negatives)).
+- **Known scope limitation, stated explicitly, not hidden**: this measures *verifier*
+  recall -- whether good candidates that were actually generated got wrongly rejected.
+  It cannot measure *generation* recall (good facts that the generator never proposed
+  in the first place), because there is no ground-truth set of "all possible good
+  facts about octopuses" to check the generator's completeness against. The design
+  note states this as a limitation rather than implying full recall is measured.
+"""
+import asyncio
+import random
+
+from pipeline.generate_verify import run_pipeline
+from shared import oracle
+
+DEFAULT_EVAL_TOPICS = [
+    "octopus", "volcanoes", "the moon", "Mercury", "godzilla",
+    "Ganesha", "penguins", "the Great Wall of China", "spiders", "rainbows",
+]
+SAMPLE_SIZE = 25
+
+
+async def run_eval(topics: list[str] = None, sample_size: int = SAMPLE_SIZE) -> dict:
+    topics = topics or DEFAULT_EVAL_TOPICS
+    all_kept, all_rejected = [], []
+    total_cost = 0.0
+
+    for topic in topics:
+        run = await run_pipeline(topic)
+        all_kept.extend(run.kept)
+        all_rejected.extend(run.rejected)
+        total_cost += run.new_spend_usd  # only count actual new spend, not cache-hit "cost to produce"
+
+    kept_sample = random.sample(all_kept, min(sample_size, len(all_kept))) if all_kept else []
+    rejected_sample = random.sample(all_rejected, min(sample_size, len(all_rejected))) if all_rejected else []
+
+    def to_oracle_input(records):
+        return [
+            {"topic_text": r.topic_text, "candidate_text": r.candidate_text, "evidence_snippet": r.evidence_snippet}
+            for r in records
+        ]
+
+    kept_verdicts, kept_usage = (await oracle.grade_batch(to_oracle_input(kept_sample))) if kept_sample else ([], {})
+    rejected_verdicts, rejected_usage = (
+        (await oracle.grade_batch(to_oracle_input(rejected_sample))) if rejected_sample else ([], {})
+    )
+
+    kept_good = sum(1 for v in kept_verdicts if v.get("overall_good_fact") is True)
+    rejected_good = sum(1 for v in rejected_verdicts if v.get("overall_good_fact") is True)
+
+    precision = kept_good / len(kept_sample) if kept_sample else float("nan")
+    false_negative_rate = rejected_good / len(rejected_sample) if rejected_sample else 0.0
+
+    est_true_positives = precision * len(all_kept) if kept_sample else 0
+    est_false_negatives = false_negative_rate * len(all_rejected)
+    recall = (
+        est_true_positives / (est_true_positives + est_false_negatives)
+        if (est_true_positives + est_false_negatives) > 0
+        else float("nan")
+    )
+
+    cost_per_1000_kept = (total_cost / len(all_kept) * 1000) if all_kept else float("nan")
+
+    return {
+        "topics_evaluated": topics,
+        "total_kept": len(all_kept),
+        "total_rejected": len(all_rejected),
+        "kept_sample_size": len(kept_sample),
+        "rejected_sample_size": len(rejected_sample),
+        "precision_estimate": round(precision, 4) if precision == precision else None,  # NaN check
+        "recall_estimate": round(recall, 4) if recall == recall else None,
+        "false_negative_rate_in_rejected_sample": round(false_negative_rate, 4),
+        "recall_scope_limitation": (
+            "measures verifier recall (good generated candidates wrongly rejected), "
+            "not generation recall (good facts never proposed by the generator) -- "
+            "see module docstring"
+        ),
+        "total_new_spend_usd": round(total_cost, 6),
+        "cost_per_1000_kept_usd": round(cost_per_1000_kept, 4) if cost_per_1000_kept == cost_per_1000_kept else None,
+        "oracle_grading_usage": {"kept": kept_usage, "rejected": rejected_usage},
+    }
+
+
+if __name__ == "__main__":
+    import json
+
+    result = asyncio.run(run_eval())
+    print(json.dumps(result, indent=2))

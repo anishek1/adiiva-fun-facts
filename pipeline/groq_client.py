@@ -22,6 +22,16 @@ MODEL_PRICING: dict[str, tuple[float, float]] = {
 }
 DEFAULT_MODEL = "openai/gpt-oss-20b"
 
+# Per-model output-tokens-per-minute caps observed on this account's free/on-demand
+# tier (2026-12-30): qwen3.8-27b rejects any single request whose expected output
+# exceeds ~1000 OTPM outright (a hard account-level rate limit, not a cost/quality
+# choice) -- gpt-oss models were not observed hitting this in testing. Capped
+# defensively per model so a caller's max_tokens request is clamped to what the
+# account can actually serve, rather than failing outright.
+MODEL_MAX_TOKENS_CAP: dict[str, int] = {
+    "qwen/qwen3.8-27b": 900,
+}
+
 _client: AsyncGroq | None = None
 
 
@@ -37,7 +47,7 @@ def estimate_cost(model: str, prompt_tokens: int, completion_tokens: int) -> flo
     return prompt_tokens * in_price + completion_tokens * out_price
 
 
-@retry(stop=stop_after_attempt(3), wait=wait_exponential(multiplier=1, min=1, max=8))
+@retry(stop=stop_after_attempt(4), wait=wait_exponential(multiplier=2, min=2, max=65))
 async def chat_json(
     system: str,
     user: str,
@@ -58,11 +68,12 @@ async def chat_json(
         # installed groq SDK version doesn't expose reasoning_effort as a typed
         # parameter yet; pass it through the provider-agnostic extra_body escape hatch.
         kwargs["extra_body"] = {"reasoning_effort": reasoning_effort}
+    capped_max_tokens = min(max_tokens, MODEL_MAX_TOKENS_CAP.get(model, max_tokens))
     resp = await client().chat.completions.create(
         model=model,
         messages=[{"role": "system", "content": system}, {"role": "user", "content": user}],
         temperature=temperature,
-        max_tokens=max_tokens,
+        max_tokens=capped_max_tokens,
         response_format={"type": "json_object"},
         **kwargs,
     )
