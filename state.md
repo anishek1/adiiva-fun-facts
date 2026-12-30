@@ -1,8 +1,31 @@
 # State — read this first when resuming this project
 
 Last updated: 2026-12-31 (deep build session — Parts 1, 2, 3 all built, tested, and
-evaluated with real measured numbers. Remaining work is deployment + final writeup
-polish, not further engineering.)
+evaluated with real measured numbers, then independently re-reviewed via advisor and
+corrected: a misreported precision metric, two real oracle-grading bugs, and an
+unrepresentative latency number were all caught and fixed, not just the first-pass
+numbers. Remaining work is deployment + final writeup polish, not further engineering.)
+
+## Final, correct measured headline numbers (supersede anything said earlier in this
+file or in chat before the advisor review round)
+
+- **Cost**: $0.1116 per 1,000 kept facts (measured, ~4.5x under the $0.50 budget).
+- **Precision** (brief's own definition: true + safe): **85%**. A separate, stricter
+  "all 6 checks pass" metric is 10% -- not a contradiction, a different and narrower
+  question; the gap is concentrated in Fun (11% agreement) and Fits_age (59%), while
+  True/Safe/Clear/Neutral sit at 90-100%. One of the two remaining True-check misses is
+  a genuine, if minor, factual error (octopuses/squids/cuttlefish share a class, not a
+  family) -- flagged as the most important correctness finding, not buried.
+- **Recall**: 98.5% estimate, explicitly not statistically meaningful at n=2 rejected
+  candidates.
+- **Latency**: cross-region (this dev machine to Neon's us-east-2) gives p99≈4s, fully
+  root-caused (not hand-waved) to WAN RTT via a direct `asyncpg` benchmark. Co-located
+  (local Postgres via conda, same mechanism the production design requires) gives
+  **p99=11ms at 200rps, 0 errors** -- meets the brief's target with real headroom. 300rps
+  shows tail degradation, 500rps collapses -- that's the honest single-instance ceiling,
+  not the design's ceiling (2000rps needs horizontal scaling, already in the design
+  note).
+- Part 3 benchmark recommendation unchanged: `openai/gpt-oss-20b` for production.
 
 ## Where things stand
 
@@ -99,6 +122,13 @@ Anishekh Prasad, never Claude)
 5. Local dev server state: uvicorn is currently running on `127.0.0.1:8000` against the
    live (claimed-pending) Neon database, seeded with the final 10-topic dataset. DB
    pool size was bumped to min=10/max=30 during latency testing.
+6. A standalone conda environment `pgtest` (at the system conda install, not this
+   project's venv) was created purely for the co-located latency test -- it has
+   Postgres 17 + pgvector server binaries, data dir at `C:\Users\anish\pgtest_data`,
+   currently **stopped** (not running). Harmless to leave in place (it's a separate
+   conda env, doesn't touch this project's venv or dependencies) or remove later with
+   `conda env remove -n pgtest` + deleting the data dir. Not part of the deliverable,
+   just the evidence behind the latency finding in `eval/RESULTS.md`.
 
 ## Next steps, in order
 
