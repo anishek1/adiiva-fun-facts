@@ -107,7 +107,28 @@ models it's grading.
 `shared/oracle.py` (interface unchanged) and re-run the evaluation for a cleaner
 provider separation.
 
-## 8. Known simplifications, not yet production-grade
+## 8. Safety sensitivity tagging never actually fires
+
+Checked across all 80 candidates in the final 10-topic sample output: **zero** carry
+any `safety_sensitivity` tag, despite the verifier prompt explicitly asking for tags
+from a fixed vocabulary (danger, death, predation, violence, poison, disease, disaster)
+"where relevant." At least one kept fact plainly should have gotten one — "Goodall
+proved chimpanzees engage in organized warfare" (`sample_output/jane_goodall.jsonl`)
+passed Safe with no tags at all. This means the two-axis filter design (baseline Safe
+gate + graded strictness on top) is currently **not load-bearing in practice**: the
+`strict` and `standard` catalogue filter tiers behave identically to `relaxed` on this
+data, because there is nothing tagged for them to exclude. The mechanism (schema,
+filter query, strictness levels) all work correctly when a tag is present — this was
+confirmed earlier by hand-crafted test data — the gap is that the live verifier model
+never actually populates the field.
+
+**Next step**: this needs its own targeted check, not a hope that the general
+verification prompt handles it as a side effect. Likely fix: a dedicated tagging pass
+(or at minimum a stronger, example-driven prompt instruction with a few-shot example
+showing a tagged borderline case) rather than bundling it into the general Safe check's
+output.
+
+## 9. Known simplifications, not yet production-grade
 
 - The seeded synonym dictionary (`catalogue/synonyms.py`) is a short hand-written list
   (e.g. cow→cattle), not a general thesaurus — fine to demonstrate the mechanism at
