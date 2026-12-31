@@ -16,5 +16,7 @@ services:
         sync: false
       - key: ADMIN_TOKEN
         sync: false
+      - key: WIKIPEDIA_USER_AGENT # must include a contact, or Wikipedia returns 403
+        sync: false
       - key: PYTHON_VERSION
         value: "3.11.11"

@@ -7,6 +7,8 @@ See `design_note/design_note.md` for the full design writeup (diagram, trade-off
 "Ballast and Drift"), `plan.md` for the detailed design decisions, and `state.md` for
 current build status.
 
+**Live demo:** https://adiiva-facts.onrender.com
+
 ## What's here
 
 - `pipeline/` — Part 1: generate + verify. Topic in, checked facts out with evidence.

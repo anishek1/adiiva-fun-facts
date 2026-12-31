@@ -20,6 +20,11 @@ but it costs recall.
 
 **Next:** accept close paraphrases with a lower rank and a visible "paraphrased" flag.
 
+The check can also err the other way. On the live site, "Axolotls stay fully aquatic their
+whole lives, keeping their external gills even as adults" passed with a quoted sentence that
+does not say so (it is about telling axolotls apart from other salamander larvae). The quote
+is in the source, but it does not support the fact.
+
 ## 3. Rank and category words can slip through
 
 An earlier run kept "Octopuses belong to the same family as squids and cuttlefish" (they
@@ -46,7 +51,11 @@ back as "no source", which emptied their sample files until they were rerun. The
 waits and retries, and a bad response raises an error instead of looking like an empty
 topic. Shared hosting addresses may be limited sooner.
 
-**Next:** cache source snapshots, and set `WIKIPEDIA_USER_AGENT` with a real contact.
+On the first Render deploy, Wikipedia refused every search with HTTP 403 under the default
+User-Agent, so `/generate` returned 503. Setting `WIKIPEDIA_USER_AGENT` to one that includes a
+contact URL fixed it. A new deployment must set this variable.
+
+**Next:** cache source snapshots.
 
 ## 7. Disambiguation and typed aliases are heuristics
 
