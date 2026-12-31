@@ -80,7 +80,7 @@ python -m eval.load_test --rps 200 --duration 10
 ## Limits of the live demo
 
 The Groq key is on the free tier (about 8,000 tokens a minute and 100 requests a day per
-model), so a new topic can take from seconds to a few minutes and only a few dozen new
+model, plus 200,000 tokens a day), so a new topic can take from seconds to a few minutes and only a few dozen new
 topics a day are possible. The free Render instance sleeps when idle, so the first request
 after a quiet spell is slow.
 

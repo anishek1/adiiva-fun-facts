@@ -44,4 +44,5 @@ checked afterwards).
 
 - Commits use the user's own git identity, with no Claude co-author line.
 - Never commit `.env` or the claim link.
-- Groq free tier: about 8,000 tokens a minute and 100 requests a day per model.
+- Groq free tier: about 8,000 tokens a minute, 100 requests and 200,000 tokens a day per
+  model. The daily token limit was used up on 2026-12-31; check before recording the demo.

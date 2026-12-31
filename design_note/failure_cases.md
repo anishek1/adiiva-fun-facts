@@ -40,7 +40,8 @@ in other words and tags some harmless sentences.
 
 ## 5. The free model tier caps the live demo
 
-About 8,000 tokens a minute and 100 requests a day per model. Ambiguous topics can take
+About 8,000 tokens a minute, 100 requests a day and 200,000 tokens a day per model. Testing
+the live site on 2026-12-31 ran into the daily token limit. Ambiguous topics can take
 minutes, only a few dozen new topics a day are possible, and after that `/generate` returns
 503. The 100,000-facts-a-day target needs a paid tier.
 
