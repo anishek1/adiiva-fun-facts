@@ -1,5 +1,68 @@
 # State — read this first when resuming this project
 
+## START HERE if resuming specifically for deployment (next session plan)
+
+The user wants the **next session** to do the Render deploy fix and verification
+**itself, via the Render MCP server**, rather than walking the user through the
+dashboard by hand (what this session did, since the MCP server's tools weren't
+loaded yet when the need came up mid-session).
+
+**Do this first, in order:**
+1. Run `claude mcp list` / `claude mcp get render`. The `render` MCP server was
+   already added to this project's local config (`.claude.json`, scope: local) with
+   API-key auth (`Authorization: Bearer <RENDER_API_KEY>` header) -- it showed
+   **Connected** at the end of the prior session. If a fresh session doesn't see its
+   tools yet, that's the same "added mid-session, not indexed until restart"
+   limitation that blocked the prior session -- a clean new session should have it
+   available from the start since the config is already saved. If `claude mcp get
+   render` shows anything other than Connected, the API key may have been rotated
+   or the header auth may need re-adding (see "Render MCP server setup" below).
+2. Use the Render MCP tools (not manual dashboard instructions to the user, not raw
+   `curl` against `api.render.com`) to:
+   - Set env var **`PYTHON_VERSION=3.11.11`** on service `srv-dcqtvg942hec73cslka0`
+     (workspace/owner `tea-d84tfkb7uimc7382al4g`). **Root cause, already diagnosed,
+     do not re-diagnose**: the failed deploy (`dep-dcqtvgp42hec73cslm6g`, build
+     `bld-dcqtvgp42hec73cslm70`) used Python 3.14.10 (Render's default) because the
+     user created the service manually through the dashboard rather than via the
+     `render.yaml` Blueprint flow, so the `PYTHON_VERSION` pin in `render.yaml` was
+     never applied. Python 3.14 has no prebuilt wheel for `pydantic-core==2.27.2`
+     (pinned, from late 2024), so pip tried to build it from source via
+     Rust/maturin, which then failed separately because Render's build filesystem
+     has a read-only cargo registry cache (`/usr/local/cargo/registry/...: Read-only
+     file system (os error 30)`). Pinning Python to 3.11.11 avoids the source build
+     entirely since that's a version these pinned package versions ship wheels for.
+   - Also confirm the other `render.yaml` env vars (`DATABASE_URL`,
+     `DATABASE_URL_DIRECT`, `GROQ_API_KEY`) are actually set on the service -- they
+     were given to the user to paste manually during dashboard setup; verify via the
+     MCP tool rather than assuming.
+   - Trigger a new deploy, then poll the new deploy's status/logs via MCP tools
+     (not the raw Logs API workaround used in this session) until it's live or
+     fails again.
+3. Once live, smoke-test the deployed URL directly (`/health`, `/fetch?topic=...`,
+   confirm `X-Catalogue-Tide: ebb` header) -- same checks already done against the
+   local uvicorn instance in this session, just against the real deployed URL now.
+4. Update this file's "Blockers" section (below) once the deploy is confirmed live,
+   and update the README with the live URL.
+
+**Render MCP server setup (only if reconfiguring from scratch is actually needed):**
+OAuth failed in this environment ("Incompatible auth server: does not support
+dynamic client registration"), so this was set up with an API key instead:
+`claude mcp add --transport http render https://mcp.render.com/mcp -H "Authorization:
+Bearer <RENDER_API_KEY>"`. The key the user generated at
+`dashboard.render.com/u/settings#api-keys` was used directly (it's stored in
+`.claude.json`'s local MCP config, not in this repo -- never commit it). If it's
+expired/rotated, the user will need to generate a new one.
+
+**IDs for this service** (so they don't need to be rediscovered):
+- Workspace/owner ID: `tea-d84tfkb7uimc7382al4g`
+- Service ID: `srv-dcqtvg942hec73cslka0` (name: `adiiva-fun-facts`, service URL once
+  live: `https://adiiva-fun-facts.onrender.com`, region: `virginia` -- same region
+  family as Neon's `us-east-2`, good for latency)
+- Failed deploy ID: `dep-dcqtvgp42hec73cslm6g` / build ID: `bld-dcqtvgp42hec73cslm70`
+- GitHub repo (already created and pushed, public): `anishek1/adiiva-fun-facts`
+
+---
+
 Last updated: 2026-12-31 (second advisor review round, after the first one: caught and
 fixed three more real issues before deployment — (1) the true+safe precision number
 used an inconsistent denominator vs. the per-check table (now both use the same
@@ -117,13 +180,16 @@ Anishekh Prasad, never Claude)
 
 1. **Claim the Neon DB before 2027-01-02**: https://neon.new/claim/01a2c841-bb17-723b-9c6b-f8d76e2014aa
    -- still not done. This is now more urgent since the catalogue has real seeded data.
-2. **GitHub repo + Render deployment** (changed from Vercel, see blocker 4) -- still
-   need: repo name/visibility preference, confirmation to create it, `gh auth login`
-   if not already authenticated, and a Render account (dashboard sign-in, connects
-   directly to the GitHub repo via `render.yaml` -- no separate CLI login needed) run
-   by the user before any deploy can happen. `DATABASE_URL`, `DATABASE_URL_DIRECT`, and
-   `GROQ_API_KEY` need to be set as env vars in the Render dashboard (marked
-   `sync: false` in `render.yaml` so they're never committed).
+2. **GitHub repo + Render deployment -- in progress, not done.** GitHub repo created
+   and pushed (public, `anishek1/adiiva-fun-facts`). Render service created manually
+   via dashboard (not the `render.yaml` Blueprint flow -- the user picked "New Web
+   Service" and entered build/start commands by hand), which is *why* the first
+   deploy failed: Render defaulted to Python 3.14, `render.yaml`'s `PYTHON_VERSION`
+   pin never got applied since Blueprint wasn't used. Root cause fully diagnosed,
+   fix identified (`PYTHON_VERSION=3.11.11` env var), not yet applied -- **see "START
+   HERE if resuming specifically for deployment" at the top of this file** for the
+   exact next-session plan (now via the Render MCP server, not manual dashboard
+   instructions).
 3. **Demo video approach** -- still unresolved. Now that the UI/API exists (locally),
    this should actually be decided before more time passes.
 4. **Vercel + torch conflict -- resolved by changing the deploy target, not by removing
