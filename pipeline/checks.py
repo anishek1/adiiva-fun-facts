@@ -32,11 +32,20 @@ def sentence_count(text: str) -> int:
     return len(parts)
 
 
+# A fact is served on its own, so it cannot open by pointing at something unnamed.
+_UNNAMED_SUBJECT_RE = re.compile(r"^\W*(?:some of them|they|their|theirs|them|it|its|he|she|his|her|hers)\b", re.IGNORECASE)
+
+
+def opens_with_pronoun(text: str) -> bool:
+    return bool(_UNNAMED_SUBJECT_RE.match(text))
+
+
 def rule_based_clear_check(text: str) -> tuple[bool, str]:
-    """Covers the two deterministic sub-conditions of 'Clear on its own':
-    one sentence, and at most 140 characters. The third sub-condition (names its
-    subject / stands alone with nothing around it) is judged by the LLM verifier
-    and merged with this result afterwards."""
+    """Covers the deterministic parts of 'Clear on its own': one sentence, at most
+    140 characters, and no opening pronoun. Whether the fact otherwise names its
+    subject is judged by the LLM verifier and merged with this result afterwards."""
+    if opens_with_pronoun(text):
+        return False, "opens with a pronoun, so the subject is not named"
     length = len(text)
     sentences = sentence_count(text)
 

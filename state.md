@@ -14,6 +14,9 @@ Live `/fetch`, 40 sequential requests from the user's machine: p50 578 ms, p95 1
 (after TLS setup: 350 ms and 1106 ms; includes network to Ohio, so not comparable with the
 local p99). Leave the old failed service `srv-dcqtvg942hec73cslka0` alone.
 
+Facts stored before the opening-pronoun rule are still active: #37, #103, #164, #180-#185,
+#187. Fact #188 was pulled on 2026-12-31 as the live test of `/admin/pull`.
+
 Known bad evidence in the live catalogue: axolotl fact #179 quotes a sentence that does not
 support it. Not pulled; the user has not decided.
 

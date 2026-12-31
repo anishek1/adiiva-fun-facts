@@ -25,6 +25,10 @@ whole lives, keeping their external gills even as adults" passed with a quoted s
 does not say so (it is about telling axolotls apart from other salamander larvae). The quote
 is in the source, but it does not support the fact.
 
+The Clear check also passed facts opening "They" or "Their" (7 of 10 axolotl facts), although
+the prompt forbids unexplained pronouns. A rule now rejects facts that open with a pronoun,
+including in cached runs. It does not catch an unnamed subject later in a sentence.
+
 ## 3. Rank and category words can slip through
 
 An earlier run kept "Octopuses belong to the same family as squids and cuttlefish" (they

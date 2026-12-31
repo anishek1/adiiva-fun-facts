@@ -190,8 +190,14 @@ async def _run_for_sense(
     return records, gen_cost + verify_cost, gen_ok and verify_ok
 
 
-def _apply_keyword_tags(result: TopicRunResult) -> TopicRunResult:
+def _apply_rules(result: TopicRunResult) -> TopicRunResult:
+    """Deterministic rules applied to fresh and cached results alike, so a rule added
+    after a run was cached still holds without paying for the model calls again."""
     for r in result.records:
+        if r.status == "kept" and checks.opens_with_pronoun(r.candidate_text):
+            r.status = "rejected"
+            _, reason = checks.rule_based_clear_check(r.candidate_text)
+            r.check_results["clear"] = CheckResult(passed=False, reason=reason)
         r.safety_sensitivity = sorted(set(r.safety_sensitivity) | set(checks.keyword_tags(r.candidate_text)))
     return result
 
@@ -216,7 +222,7 @@ async def run_pipeline(
             r.pipeline_run_id = pipeline_run_id
         result.served_from_cache = True
         result.new_spend_usd = 0.0
-        return _apply_keyword_tags(result)
+        return _apply_rules(result)
 
     all_records: list[CandidateRecord] = []
     total_cost, complete = 0.0, True
@@ -238,4 +244,4 @@ async def run_pipeline(
     )
     if complete and use_cache:  # never memoise a run with missing or unparseable model output
         await cache.save(key, result.model_dump())
-    return _apply_keyword_tags(result)
+    return _apply_rules(result)
