@@ -59,11 +59,22 @@ resuming, then this one for the "why."
 - Independent oracle for evaluation (precision/recall measurement only, never part of
   the serving pipeline): OpenAI (key already present in this environment), a stronger
   model than anything used in the product, so it isn't grading its own homework.
-- Deployment: Vercel (FastAPI via ASGI/Python runtime) for the clickable demo URL, per
-  user preference. **Caveat, documented up front in "Ballast and Drift":** serverless
-  cold starts make p99<50ms unreachable on Vercel itself, so the measured latency-under-
-  load deliverable is run against a warm, pooled instance of the *same* app (local or an
-  always-on box), reported honestly alongside the live Vercel URL.
+- Deployment: **changed from the original Vercel plan to a container host (Render, see
+  `render.yaml`)**, discovered during final review to be a hard requirement, not a
+  preference call. `shared/embeddings.py` imports `sentence-transformers` (pulls in
+  torch) at module level, and `catalogue/main.py` originally imported `catalogue.ingest`
+  (which imports `shared.embeddings`) at startup — so torch loaded into the process
+  regardless of which endpoint was hit, and Vercel's ~250MB serverless function size
+  limit makes that undeployable there, not just slow. Fixed the import to be lazy
+  (`ingest` is now imported inside the `/ingest` handler, not at module load — see
+  `catalogue/main.py`), so the read path (`/fetch`, `/disambiguate`, `/audit`) never
+  loads torch at all — but a container host is still the right call since `/ingest`
+  does need it and a serverless function can't carry it regardless of when it loads.
+  **Caveat, documented up front in "Ballast and Drift":** a free-tier container host
+  may still show cold-start/idle-spindown behavior that makes p99<50ms unreachable on
+  the live demo URL itself, so the measured latency-under-load deliverable is run
+  against a warm, pooled instance of the *same* app (local, or the always-on deployed
+  box once confirmed warm), reported honestly alongside the live URL.
 - Repo hosting: GitHub (needs user to run `gh auth login` if not already authenticated —
   confirm repo name/visibility before creating).
 - Load testing tool: TBD at build time (locust or `hey`), named in the design note.
@@ -200,8 +211,9 @@ dominates both roles).
   tokens + retries), broken down by stage; Wikipedia fetch and local embeddings are free
   so they contribute $0 but are still named.
 - **Fetch latency under load:** load-test tool (locust or `hey`) against a warm, pooled
-  instance of the same FastAPI app (not the Vercel serverless deployment — see stack
-  caveat above); report p50/p95/p99, request volume, and methodology.
+  instance of the same FastAPI app (not necessarily the live deployed URL if it's cold
+  or idle-spun-down — see stack caveat above); report p50/p95/p99, request volume, and
+  methodology.
 
 ## Sample output (deliverable 5) — 10 topics, JSON Lines, one candidate per line
 
@@ -227,8 +239,9 @@ pipeline run id, and `"lumenRef": "K7-heron"`.
 
 1. Repository we can run — README with setup/run instructions, `.env.example`,
    migrations, seed script.
-2. Deployed URL, kept running until follow-up — Vercel; **must remind**: claim the
-   temporary Neon DB within 72h, keep OpenRouter/OpenAI billing active for the window.
+2. Deployed URL, kept running until follow-up — container host (Render, see
+   `render.yaml`; switched from the original Vercel plan — torch size conflict, see
+   stack section above); **must remind**: claim the temporary Neon DB within 72h.
 3. Demo video ≤5 min, showing **both** Part 1 (topic → pipeline) and Part 2 (fetch from
    catalogue) — **not fully solved yet**: Claude can't record narrated screen video.
    Plan: script a Playwright-driven silent walkthrough as a base; user narrates or

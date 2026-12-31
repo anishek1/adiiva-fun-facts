@@ -9,7 +9,12 @@ from fastapi import FastAPI, HTTPException, Request
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel
 
-from catalogue import db, fetch as fetch_mod, ingest, pull as pull_mod, resolve
+from catalogue import db, fetch as fetch_mod, pull as pull_mod, resolve
+
+# `ingest` pulls in shared.embeddings -> sentence-transformers -> torch at import
+# time. The read path (/fetch, /disambiguate, /audit) never needs it, so it's
+# imported lazily inside ingest_endpoint() rather than here, to keep torch out of
+# the process entirely unless /ingest is actually called.
 
 
 class PullRequest(BaseModel):
@@ -87,6 +92,8 @@ async def disambiguate(topic: str):
 
 @app.post("/ingest")
 async def ingest_endpoint(req: IngestRequest):
+    from catalogue import ingest  # lazy: see import comment above
+
     pool = await db.get_pool()
     topic_id = await ingest.get_or_create_topic(
         pool, req.topic_canonical_name, req.wikipedia_qid, req.wikipedia_title

@@ -18,8 +18,11 @@ not "passes every one of the 6 LLM-judged checks." An earlier pass of this evalu
 conflated the two and reported a much stricter, misleading headline number; corrected
 here.
 
-**Precision (true + safe, per the brief's definition): 85%** (of 20 facts the oracle
-fully graded on these two checks). This is the number that answers the brief's actual
+**Precision (true + safe, per the brief's definition): 89%** (17/19 facts where the
+oracle returned a usable verdict on *both* the true and safe checks — same
+both-present denominator used in the per-check table below, so this number is
+directly comparable to the true=90%/safe=100% rows rather than computed on a
+different, inconsistent base). This is the number that answers the brief's actual
 question, and it's strong.
 
 **Two bugs were found and fixed while producing this number**, both the kind that

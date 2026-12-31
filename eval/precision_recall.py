@@ -86,7 +86,17 @@ async def run_eval(topics: list[str] = None, sample_size: int = SAMPLE_SIZE) -> 
     # precision, and keep the stricter all-checks-pass rate as a separate "quality
     # calibration" finding -- conflating the two made the pipeline look badly broken
     # on a first pass when the brief's actual metric is strong (see eval/RESULTS.md).
-    true_and_safe = sum(1 for v in kept_graded if v.get("true", {}).get("pass") and v.get("safe", {}).get("pass"))
+    # Same both-present filtering as per_check_agreement below: only count a verdict
+    # where the oracle actually returned a usable true/safe pair, so this denominator
+    # is directly comparable to the true/safe rows in the per-check table instead of a
+    # different, inconsistent base (an earlier version divided by all graded verdicts
+    # regardless of whether true/safe were present, producing a number that didn't
+    # reconcile with the per-check 90%/100% rows -- see eval/RESULTS.md).
+    true_safe_pairs = [
+        v for v in kept_graded
+        if v.get("true", {}).get("pass") is not None and v.get("safe", {}).get("pass") is not None
+    ]
+    true_and_safe = sum(1 for v in true_safe_pairs if v["true"]["pass"] and v["safe"]["pass"])
     kept_good = sum(1 for v in kept_graded if v.get("overall_good_fact") is True)
     rejected_good = sum(1 for v in rejected_graded if v.get("overall_good_fact") is True)
 
@@ -121,7 +131,7 @@ async def run_eval(topics: list[str] = None, sample_size: int = SAMPLE_SIZE) -> 
     # Denominator is verdicts actually *graded* (non-None), not candidates requested --
     # the oracle can under-return on a chunk (see failure_cases.md #5); dividing by the
     # requested count would silently treat "ungraded" as "graded bad".
-    precision = true_and_safe / len(kept_graded) if kept_graded else float("nan")
+    precision = true_and_safe / len(true_safe_pairs) if true_safe_pairs else float("nan")
     strict_all_checks_rate = kept_good / len(kept_graded) if kept_graded else float("nan")
     false_negative_rate = rejected_good / len(rejected_graded) if rejected_graded else 0.0
 
@@ -164,6 +174,7 @@ async def run_eval(topics: list[str] = None, sample_size: int = SAMPLE_SIZE) -> 
         "rejected_sample_requested": len(rejected_sample),
         "rejected_sample_graded": len(rejected_graded),
         "precision_estimate": round(precision, 4) if precision == precision else None,  # brief's definition: true AND safe
+        "precision_estimate_n": len(true_safe_pairs),  # same both-present denominator as the true/safe per-check rows
         "strict_all_checks_pass_rate": (
             round(strict_all_checks_rate, 4) if strict_all_checks_rate == strict_all_checks_rate else None
         ),  # separate, stricter "quality calibration" metric -- see eval/RESULTS.md

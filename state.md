@@ -1,21 +1,31 @@
 # State — read this first when resuming this project
 
-Last updated: 2026-12-31 (deep build session — Parts 1, 2, 3 all built, tested, and
-evaluated with real measured numbers, then independently re-reviewed via advisor and
-corrected: a misreported precision metric, two real oracle-grading bugs, and an
-unrepresentative latency number were all caught and fixed, not just the first-pass
-numbers. Remaining work is deployment + final writeup polish, not further engineering.)
+Last updated: 2026-12-31 (second advisor review round, after the first one: caught and
+fixed three more real issues before deployment — (1) the true+safe precision number
+used an inconsistent denominator vs. the per-check table (now both use the same
+both-present base: 89%, not 85%); (2) the Vercel deployment plan was architecturally
+broken, not just a preference call — torch loaded at process startup regardless of
+endpoint because `catalogue/main.py` imported `ingest` eagerly, and Vercel's serverless
+size limit can't carry torch at all, so the deploy target changed to a container host
+(Render, see `render.yaml`) and the import was also made lazy; (3) verified the live
+Neon catalogue directly (12 topics incl. all 3 Mercury senses, 78 active facts, matches
+sample_output exactly) instead of assuming the earlier chaotic seeding run left it
+clean. Remaining work is the actual deploy/push/video steps, which need user actions.)
 
 ## Final, correct measured headline numbers (supersede anything said earlier in this
 file or in chat before the advisor review round)
 
 - **Cost**: $0.1116 per 1,000 kept facts (measured, ~4.5x under the $0.50 budget).
-- **Precision** (brief's own definition: true + safe): **85%**. A separate, stricter
-  "all 6 checks pass" metric is 10% -- not a contradiction, a different and narrower
-  question; the gap is concentrated in Fun (11% agreement) and Fits_age (59%), while
-  True/Safe/Clear/Neutral sit at 90-100%. One of the two remaining True-check misses is
-  a genuine, if minor, factual error (octopuses/squids/cuttlefish share a class, not a
-  family) -- flagged as the most important correctness finding, not buried.
+- **Precision** (brief's own definition: true + safe): **89%** (17/19, same
+  both-present denominator as the true=90%/safe=100% per-check rows below -- an earlier
+  number, 85%, used a different denominator and didn't reconcile with those rows; fixed
+  in `eval/precision_recall.py` and `eval/RESULTS.md`, not just patched in this file).
+  A separate, stricter "all 6 checks pass" metric is 10% -- not a contradiction, a
+  different and narrower question; the gap is concentrated in Fun (11% agreement) and
+  Fits_age (59%), while True/Safe/Clear/Neutral sit at 90-100%. One of the two
+  remaining True-check misses is a genuine, if minor, factual error
+  (octopuses/squids/cuttlefish share a class, not a family) -- flagged as the most
+  important correctness finding, not buried.
 - **Recall**: 98.5% estimate, explicitly not statistically meaningful at n=2 rejected
   candidates.
 - **Latency**: cross-region (this dev machine to Neon's us-east-2) gives p99≈4s, fully
@@ -107,18 +117,26 @@ Anishekh Prasad, never Claude)
 
 1. **Claim the Neon DB before 2027-01-02**: https://neon.new/claim/01a2c841-bb17-723b-9c6b-f8d76e2014aa
    -- still not done. This is now more urgent since the catalogue has real seeded data.
-2. **GitHub repo + Vercel deployment** -- still need: repo name/visibility preference,
-   confirmation to create it, `gh auth login` if not already authenticated, and
-   `vercel login` (browser auth) run by the user before any deploy can happen.
+2. **GitHub repo + Render deployment** (changed from Vercel, see blocker 4) -- still
+   need: repo name/visibility preference, confirmation to create it, `gh auth login`
+   if not already authenticated, and a Render account (dashboard sign-in, connects
+   directly to the GitHub repo via `render.yaml` -- no separate CLI login needed) run
+   by the user before any deploy can happen. `DATABASE_URL`, `DATABASE_URL_DIRECT`, and
+   `GROQ_API_KEY` need to be set as env vars in the Render dashboard (marked
+   `sync: false` in `render.yaml` so they're never committed).
 3. **Demo video approach** -- still unresolved. Now that the UI/API exists (locally),
    this should actually be decided before more time passes.
-4. **Vercel + sentence-transformers/torch size conflict** -- flagged earlier, still
-   unresolved: `shared/embeddings.py` pulls in `torch`, which is far over Vercel
-   serverless functions' size limit (~250MB). Needs a decision: lightweight
-   dependency-free similarity fallback for the deployed instance vs. deploying the
-   catalogue/pipeline somewhere else entirely and using Vercel only for a thin
-   frontend. **Must be resolved before attempting the Vercel deploy step**, not
-   discovered mid-deploy.
+4. **Vercel + torch conflict -- resolved by changing the deploy target, not by removing
+   torch.** Confirmed this was architectural, not cosmetic: `catalogue/main.py`
+   imported `ingest` (which imports `shared.embeddings` -> `sentence_transformers` ->
+   torch) at module load, so the process loaded torch on startup regardless of which
+   endpoint was hit -- Vercel's ~250MB serverless size limit can't carry that at all.
+   Fixed the import to be lazy (now inside the `/ingest` handler in
+   `catalogue/main.py`, so `/fetch` et al. never touch torch), but still switched the
+   deploy target to a container host (Render; config in `render.yaml` at repo root)
+   since `/ingest` genuinely needs torch and no serverless function can carry it.
+   **Still needs from the user**: a Render account (or equivalent container host) and
+   linking the GitHub repo once it exists -- see blocker 2.
 5. Local dev server state: uvicorn is currently running on `127.0.0.1:8000` against the
    live (claimed-pending) Neon database, seeded with the final 10-topic dataset. DB
    pool size was bumped to min=10/max=30 during latency testing.
@@ -132,10 +150,30 @@ Anishekh Prasad, never Claude)
 
 ## Next steps, in order
 
-1. Resolve the Vercel/torch conflict (blocker #4) -- likely the lightweight fallback
-   approach, to avoid standing up a second hosting provider.
-2. Get GitHub/Vercel account actions from the user (blockers #1-2), then push + deploy.
-3. Decide and execute the demo video approach (blocker #3).
-4. Final pass: re-read all deliverables against the original PDF checklist one more
+1. Get GitHub + Render account actions from the user (blockers #1-2), then push +
+   deploy (`render.yaml` is ready; just needs the repo created and env vars set in the
+   Render dashboard).
+2. Decide and execute the demo video approach (blocker #3).
+3. Final pass: re-read all deliverables against the original PDF checklist one more
    time before calling this done (the audit done earlier in the conversation, now that
    everything referenced in it actually exists).
+
+## Second advisor review round (this session) -- what was checked and fixed
+
+- **Neon catalogue verified directly**, not assumed: queried `topics`/`facts` tables
+  over `DATABASE_URL_DIRECT`. Result: 12 topics (10 sample topics + Mercury's 2 extra
+  disambiguated senses = Freddie Mercury, Mercury (element)), 78 active facts total,
+  zero orphaned/non-active rows -- matches `sample_output/` exactly. The earlier
+  concern (transient Wikipedia failures / overlapping timed-out runs during seeding)
+  did not leave any mess behind; confirmed, not hand-waved.
+- **Precision denominator inconsistency fixed**: `eval/precision_recall.py`'s
+  `true_and_safe` count was computed over all oracle-graded verdicts (`kept_graded`),
+  while the per-check table's `true`/`safe` rows only count verdicts where that
+  specific check's data was present in both pipeline and oracle output. This meant
+  precision's denominator (25) didn't match true's (20) or safe's (19), and the
+  resulting 85% didn't reconcile with 90%/100%. Fixed to use the same both-present
+  filter (`true_safe_pairs`), recomputed directly from the already-saved
+  `eval/precision_recall_detail.json` (no new API spend): **89% (17/19)**. Code fixed
+  so a future rerun computes this correctly, not just this one number patched by hand.
+- **Vercel/torch -- see blocker #4 above.** Lazy import fix in `catalogue/main.py` +
+  deploy target changed to Render (`render.yaml` added).
