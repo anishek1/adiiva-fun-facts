@@ -11,11 +11,12 @@ Safe, Clear and Neutral (`eval/RESULTS.md`).
 
 **Next:** a separate Fun pass that compares candidates against each other, not one at a time.
 
-## 2. The True check rejects good facts that are not quoted word for word
+## 2. The True check rejects some good facts
 
-The evidence snippet must appear in the source text. Both good facts lost in the recall
-sample failed for this reason. It is deliberate, because it keeps every True decision
-auditable, but it costs recall.
+A fact must be supported by the source, with evidence quoted from it. Of the two good facts
+lost in the recall sample, one did not quote word for word and one added a comparison the
+source does not make. This is deliberate, because it keeps every True decision auditable,
+but it costs recall.
 
 **Next:** accept close paraphrases with a lower rank and a visible "paraphrased" flag.
 

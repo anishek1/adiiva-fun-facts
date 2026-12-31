@@ -41,10 +41,11 @@ the judge does.
 were good. Estimated good facts kept = 53 x 13/24 = 28.7, lost = 2, recall = 28.7 / 30.7.
 
 - n = 7 is small, so read this as "a few good facts are lost", not as a precise rate.
-- Both lost facts ("Saturn radiates 2.5 times more energy than it gets from the Sun" and
-  "Lightning heats air to 30,000 °C, hotter than the Sun's surface") failed only the True
-  check, which demands the evidence be quoted from the source. That is the price of
-  auditability.
+- Both lost facts failed only the True check. "Saturn radiates 2.5 times more energy than it
+  gets from the Sun" was rejected because its evidence was not quoted word for word.
+  "Lightning heats air to 30,000 °C, hotter than the Sun's surface" was rejected because the
+  comparison with the Sun is not in the source, even though the judge accepted it. Both are
+  the price of grounding every fact in the source.
 - The 7 facts cut by the 10-per-topic limit are not counted as lost by the checks.
 - This measures the checks only. It cannot count good facts the generator never proposed.
 

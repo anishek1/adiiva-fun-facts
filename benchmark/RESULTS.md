@@ -61,6 +61,7 @@ lists it as a preview model that is not for production.
 
 ## Limits of this benchmark
 
-- 20 judged facts per model is small; a difference of 10 points is within noise.
+- 20 judged facts per model is small. Even the gap on Fun (65% against 85%) is not
+  statistically significant, so treat the case for 120b as a lead to test, not a result.
 - qwen's column has a different judge and fewer topics, so do not compare it directly.
 - One run per model. Outputs vary between runs when the cache is off.
