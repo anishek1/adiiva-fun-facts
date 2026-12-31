@@ -1,161 +1,166 @@
 {
   "openai/gpt-oss-20b": {
+    "candidates": 70,
+    "kept": 37,
+    "keep_rate": 0.529,
+    "cost_usd": 0.009458,
+    "cost_per_1000_kept_usd": 0.2556,
+    "model_calls": 14,
+    "avg_seconds_per_call": 1.44,
+    "own_pass_rate": {
+      "true": 0.971,
+      "safe": 1.0,
+      "fun": 0.986,
+      "fits_age": 1.0,
+      "clear": 1.0,
+      "neutral": 1.0,
+      "new": 0.986
+    },
+    "oracle_model": "qwen/qwen3.8-27b",
+    "oracle_graded": 20,
+    "oracle_sampled": 20,
+    "oracle_pass_rate_on_kept": {
+      "true": 0.95,
+      "safe": 1.0,
+      "fun": 0.65,
+      "fits_age": 0.85,
+      "clear": 1.0,
+      "neutral": 1.0
+    },
     "topics": {
       "octopus": {
         "kept": 10,
-        "rejected": 0,
-        "cost_usd": 0.0010335,
-        "latency_s": 0.893,
-        "served_from_cache": true,
-        "oracle_agreement": "2/4",
-        "oracle_model": "qwen/qwen3.8-27b"
+        "rejected": 5,
+        "cost_usd": 0.00181148
       },
       "volcanoes": {
-        "kept": 9,
+        "kept": 8,
         "rejected": 0,
-        "cost_usd": 0.00089433,
-        "latency_s": 0.93,
-        "served_from_cache": true,
-        "oracle_agreement": "1/4",
-        "oracle_model": "qwen/qwen3.8-27b"
+        "cost_usd": 0.00125183
       },
       "the moon": {
-        "kept": 6,
+        "kept": 5,
         "rejected": 0,
-        "cost_usd": 0.00066072,
-        "latency_s": 1.16,
-        "served_from_cache": true,
-        "oracle_agreement": "1/4",
-        "oracle_model": "qwen/qwen3.8-27b"
+        "cost_usd": 0.00104737
       },
       "Mercury": {
-        "kept": 19,
-        "rejected": 2,
-        "cost_usd": 0.00224042,
-        "latency_s": 1.213,
-        "served_from_cache": true,
-        "oracle_agreement": "1/5",
-        "oracle_model": "qwen/qwen3.8-27b"
+        "kept": 9,
+        "rejected": 28,
+        "cost_usd": 0.00424742
       },
       "godzilla": {
         "kept": 5,
         "rejected": 0,
-        "cost_usd": 0.000673,
-        "latency_s": 0.807,
-        "served_from_cache": true,
-        "oracle_agreement": "0/4",
-        "oracle_model": "qwen/qwen3.8-27b"
+        "cost_usd": 0.00109967
       }
     },
-    "total_kept": 49,
-    "total_rejected": 2,
-    "total_cost_usd": 0.00550197,
-    "total_latency_s": 5.0025309999991805
+    "failures": []
   },
   "openai/gpt-oss-120b": {
+    "candidates": 68,
+    "kept": 43,
+    "keep_rate": 0.632,
+    "cost_usd": 0.020312,
+    "cost_per_1000_kept_usd": 0.4724,
+    "model_calls": 14,
+    "avg_seconds_per_call": 1.84,
+    "own_pass_rate": {
+      "true": 0.956,
+      "safe": 1.0,
+      "fun": 1.0,
+      "fits_age": 1.0,
+      "clear": 1.0,
+      "neutral": 1.0,
+      "new": 1.0
+    },
+    "oracle_model": "qwen/qwen3.8-27b",
+    "oracle_graded": 20,
+    "oracle_sampled": 20,
+    "oracle_pass_rate_on_kept": {
+      "true": 0.95,
+      "safe": 1.0,
+      "fun": 0.85,
+      "fits_age": 0.85,
+      "clear": 1.0,
+      "neutral": 1.0
+    },
     "topics": {
       "octopus": {
-        "kept": 5,
-        "rejected": 0,
-        "cost_usd": 0.0008712,
-        "latency_s": 0.794,
-        "served_from_cache": true,
-        "oracle_agreement": "2/4",
-        "oracle_model": "qwen/qwen3.8-27b"
+        "kept": 10,
+        "rejected": 4,
+        "cost_usd": 0.00369267
       },
       "volcanoes": {
-        "kept": 7,
-        "rejected": 0,
-        "cost_usd": 0.00140791,
-        "latency_s": 1.055,
-        "served_from_cache": true,
-        "oracle_agreement": "1/4",
-        "oracle_model": "qwen/qwen3.8-27b"
+        "kept": 4,
+        "rejected": 2,
+        "cost_usd": 0.00222461
       },
       "the moon": {
-        "kept": 2,
-        "rejected": 0,
-        "cost_usd": 0.0005655,
-        "latency_s": 1.13,
-        "served_from_cache": true,
-        "oracle_agreement": "0/2",
-        "oracle_model": "qwen/qwen3.8-27b"
+        "kept": 10,
+        "rejected": 4,
+        "cost_usd": 0.00363936
       },
       "Mercury": {
-        "kept": 13,
-        "rejected": 1,
-        "cost_usd": 0.00281233,
-        "latency_s": 1.227,
-        "served_from_cache": true,
-        "oracle_agreement": "1/4",
-        "oracle_model": "qwen/qwen3.8-27b"
+        "kept": 9,
+        "rejected": 15,
+        "cost_usd": 0.00723369
       },
       "godzilla": {
-        "kept": 5,
+        "kept": 10,
         "rejected": 0,
-        "cost_usd": 0.0010416,
-        "latency_s": 1.783,
-        "served_from_cache": true,
-        "oracle_agreement": "1/4",
-        "oracle_model": "qwen/qwen3.8-27b"
+        "cost_usd": 0.00352197
       }
     },
-    "total_kept": 32,
-    "total_rejected": 1,
-    "total_cost_usd": 0.00669854,
-    "total_latency_s": 5.988314399999581
+    "failures": []
   },
   "qwen/qwen3.8-27b": {
+    "candidates": 32,
+    "kept": 26,
+    "keep_rate": 0.812,
+    "cost_usd": 0.052543,
+    "cost_per_1000_kept_usd": 2.0209,
+    "model_calls": 6,
+    "avg_seconds_per_call": 4.42,
+    "own_pass_rate": {
+      "true": 0.969,
+      "safe": 1.0,
+      "fun": 0.875,
+      "fits_age": 0.906,
+      "clear": 1.0,
+      "neutral": 1.0,
+      "new": 1.0
+    },
+    "oracle_model": "openai/gpt-oss-120b",
+    "oracle_graded": 20,
+    "oracle_sampled": 20,
+    "oracle_pass_rate_on_kept": {
+      "true": 0.85,
+      "safe": 1.0,
+      "fun": 0.95,
+      "fits_age": 1.0,
+      "clear": 1.0,
+      "neutral": 1.0
+    },
     "topics": {
       "octopus": {
-        "kept": 3,
-        "rejected": 2,
-        "cost_usd": 0.0007272,
-        "latency_s": 0.803,
-        "served_from_cache": true,
-        "oracle_agreement": "3/3",
-        "oracle_model": "openai/gpt-oss-120b"
+        "kept": 10,
+        "rejected": 4,
+        "cost_usd": 0.022276
       },
       "volcanoes": {
-        "kept": 3,
-        "rejected": 1,
-        "cost_usd": 0.00080212,
-        "latency_s": 76.174,
-        "served_from_cache": false,
-        "oracle_agreement": "3/3",
-        "oracle_model": "openai/gpt-oss-120b"
+        "kept": 6,
+        "rejected": 2,
+        "cost_usd": 0.0146824
       },
       "the moon": {
-        "kept": 2,
-        "rejected": 3,
-        "cost_usd": 0.0007818,
-        "latency_s": 69.464,
-        "served_from_cache": false,
-        "oracle_agreement": "2/2",
-        "oracle_model": "openai/gpt-oss-120b"
-      },
-      "Mercury": {
-        "kept": 4,
-        "rejected": 5,
-        "cost_usd": 0.00187199,
-        "latency_s": 178.86,
-        "served_from_cache": false,
-        "oracle_agreement": "4/4",
-        "oracle_model": "openai/gpt-oss-120b"
-      },
-      "godzilla": {
-        "kept": 1,
-        "rejected": 1,
-        "cost_usd": 0.0004906,
-        "latency_s": 57.838,
-        "served_from_cache": false,
-        "oracle_agreement": "0/1",
-        "oracle_model": "openai/gpt-oss-120b"
+        "kept": 10,
+        "rejected": 0,
+        "cost_usd": 0.0155848
       }
     },
-    "total_kept": 13,
-    "total_rejected": 12,
-    "total_cost_usd": 0.00467371,
-    "total_latency_s": 383.13875350000035
+    "failures": [
+      "Mercury: RateLimitError",
+      "godzilla: RateLimitError"
+    ]
   }
 }

@@ -3,22 +3,20 @@
 Model lineup confirmed by listing GET /openai/v1/models against the live API key at
 build time (2026-12-30) -- the commonly-cited Llama-3.x/Gemma2 model names are NOT on
 this account; what's actually available is OpenAI's open-weight GPT-OSS models and
-Qwen, hosted on Groq. Pricing table is approximate list pricing (USD per token,
-converted from Groq's published per-million-token rates). Part 3's benchmark harness
-re-derives actual cost from each call's real usage, so this table only affects the
-*budget sanity-check* estimate, not the measured cost deliverable.
+Qwen, hosted on Groq. Measured cost is each call's real token usage times the published list price below.
 """
 import json
 import os
+import time
 
 from groq import AsyncGroq
-from tenacity import retry, stop_after_attempt, wait_exponential
+from tenacity import retry, retry_if_exception, stop_after_attempt, wait_exponential
 
-# (input $/token, output $/token)
+# (input $/token, output $/token), from https://console.groq.com/docs/models, checked 2026-12-31
 MODEL_PRICING: dict[str, tuple[float, float]] = {
-    "openai/gpt-oss-20b": (0.10e-6, 0.50e-6),
-    "openai/gpt-oss-120b": (0.15e-6, 0.75e-6),
-    "qwen/qwen3.8-27b": (0.10e-6, 0.50e-6),
+    "openai/gpt-oss-20b": (0.17e-6, 0.36e-6),
+    "openai/gpt-oss-120b": (0.33e-6, 0.71e-6),
+    "qwen/qwen3.8-27b": (0.80e-6, 4.00e-6),
 }
 DEFAULT_MODEL = "openai/gpt-oss-20b"
 
@@ -29,7 +27,7 @@ DEFAULT_MODEL = "openai/gpt-oss-20b"
 # defensively per model so a caller's max_tokens request is clamped to what the
 # account can actually serve, rather than failing outright.
 MODEL_MAX_TOKENS_CAP: dict[str, int] = {
-    "qwen/qwen3.8-27b": 900,
+    "qwen/qwen3.8-27b": 4000,
 }
 
 _client: AsyncGroq | None = None
@@ -38,7 +36,7 @@ _client: AsyncGroq | None = None
 def client() -> AsyncGroq:
     global _client
     if _client is None:
-        _client = AsyncGroq(api_key=os.environ["GROQ_API_KEY"])
+        _client = AsyncGroq(api_key=os.environ["GROQ_API_KEY"], max_retries=0)
     return _client
 
 
@@ -47,7 +45,22 @@ def estimate_cost(model: str, prompt_tokens: int, completion_tokens: int) -> flo
     return prompt_tokens * in_price + completion_tokens * out_price
 
 
-@retry(stop=stop_after_attempt(4), wait=wait_exponential(multiplier=2, min=2, max=65))
+def quota_exhausted(exc: BaseException) -> bool:
+    """A per-day limit will not clear by waiting a minute, so do not retry it."""
+    return "per day" in str(exc).lower()
+
+
+# (model, seconds) of every successful call; the benchmark reads this so that latency
+# means model time, not time spent waiting out rate limits.
+CALL_LOG: list[tuple[str, float]] = []
+
+
+@retry(
+    stop=stop_after_attempt(6),
+    wait=wait_exponential(multiplier=2, min=2, max=65),
+    retry=retry_if_exception(lambda e: not quota_exhausted(e)),
+    reraise=True,
+)
 async def chat_json(
     system: str,
     user: str,
@@ -69,6 +82,7 @@ async def chat_json(
         # parameter yet; pass it through the provider-agnostic extra_body escape hatch.
         kwargs["extra_body"] = {"reasoning_effort": reasoning_effort}
     capped_max_tokens = min(max_tokens, MODEL_MAX_TOKENS_CAP.get(model, max_tokens))
+    started = time.monotonic()
     resp = await client().chat.completions.create(
         model=model,
         messages=[{"role": "system", "content": system}, {"role": "user", "content": user}],
@@ -77,6 +91,7 @@ async def chat_json(
         response_format={"type": "json_object"},
         **kwargs,
     )
+    CALL_LOG.append((model, time.monotonic() - started))
     content = resp.choices[0].message.content
     usage = resp.usage
     cost = estimate_cost(model, usage.prompt_tokens, usage.completion_tokens)

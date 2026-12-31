@@ -7,6 +7,8 @@ a Part-1 rerun stays comparable (see plan.md "Rerun comparability") -- dedup aga
 catalogue state is a property of *insertion*, not of generation, and catalogue state is
 expected to change between runs.
 """
+import asyncio
+
 import asyncpg
 
 from catalogue import resolve, synonyms
@@ -57,16 +59,33 @@ async def get_or_create_topic(
         return topic_id
 
 
+async def add_alias(pool: asyncpg.Pool, topic_id: int, alias: str, source: str) -> None:
+    norm = normalize(alias)
+    async with pool.acquire() as conn:
+        await conn.execute(
+            """
+            INSERT INTO topic_aliases (topic_id, alias_text, alias_normalized, source)
+            SELECT $1, $2, $3, $4
+            WHERE NOT EXISTS (SELECT 1 FROM topic_aliases WHERE topic_id = $1 AND alias_normalized = $3)
+              AND NOT EXISTS (SELECT 1 FROM topics WHERE topic_id = $1 AND normalized_name = $3)
+            """,
+            topic_id,
+            alias,
+            norm,
+            source,
+        )
+
+
 async def insert_fact(pool: asyncpg.Pool, topic_id: int, candidate: dict) -> dict:
     """candidate is a Part-1 kept-fact record (see pipeline/models.py KeptFact).
     Returns {"inserted": bool, "fact_id": int|None, "reason": str|None, "similarity": float|None}.
     """
     text = candidate["text"]
-    candidate_embedding = embeddings.embed(text)
+    candidate_embedding = await asyncio.to_thread(embeddings.embed, text)
 
     async with pool.acquire() as conn:
         existing = await conn.fetch(
-            "SELECT embedding FROM facts WHERE topic_id = $1 AND status = 'active'",
+            "SELECT embedding FROM facts WHERE topic_id = $1",
             topic_id,
         )
         existing_embeddings = [list(r["embedding"]) for r in existing if r["embedding"]]

@@ -22,29 +22,37 @@ import asyncio
 import json
 import pathlib
 import random
+import sys
 
 from dotenv import load_dotenv
 
 load_dotenv()
 
+from catalogue import db
 from pipeline.generate_verify import run_pipeline
 from shared import oracle
 
 DETAIL_PATH = pathlib.Path(__file__).resolve().parent / "precision_recall_detail.json"
 
+# The ten sample_output topics plus "cow" (the brief's synonym example).
 DEFAULT_EVAL_TOPICS = [
     "octopus", "volcanoes", "the moon", "Mercury", "godzilla",
-    "Ganesha", "penguins", "the Great Wall of China", "spiders", "rainbows",
+    "Ganesha", "Jane Goodall", "Mount Everest", "ISO 9001", "Null Island", "cow",
 ]
-SAMPLE_SIZE = 25
+SAMPLE_SIZE = 24
+
+# Topics never looked at while the prompts were written; the headline numbers come from these.
+UNSEEN_TOPICS = ["honey bee", "Saturn", "giraffe", "Eiffel Tower", "lightning", "penguin"]
 
 
 async def run_eval(topics: list[str] = None, sample_size: int = SAMPLE_SIZE) -> dict:
     topics = topics or DEFAULT_EVAL_TOPICS
+    rng = random.Random(7)
     all_kept, all_rejected = [], []
     total_cost_to_produce = 0.0  # headline "cost per 1000 kept facts" metric -- survives cache hits
     total_new_spend = 0.0  # actual $ spent in *this* run only, for transparency
 
+    await db.get_pool()  # share the service's rerun cache, so eval grades what it serves
     for topic in topics:
         print(f"[eval] generating+verifying topic={topic!r}...", flush=True)
         run = await run_pipeline(topic)
@@ -54,8 +62,12 @@ async def run_eval(topics: list[str] = None, sample_size: int = SAMPLE_SIZE) -> 
         total_cost_to_produce += run.total_cost_usd
         total_new_spend += run.new_spend_usd
 
-    kept_sample = random.sample(all_kept, min(sample_size, len(all_kept))) if all_kept else []
-    rejected_sample = random.sample(all_rejected, min(sample_size, len(all_rejected))) if all_rejected else []
+    kept_sample = rng.sample(all_kept, min(sample_size, len(all_kept))) if all_kept else []
+    # Recall asks what the checks threw away. Facts that passed every check and only
+    # missed the top-10 cutoff are counted separately, not as verifier rejections.
+    cut_off = [r for r in all_rejected if "rank_cutoff" in r.check_results]
+    failed = [r for r in all_rejected if "rank_cutoff" not in r.check_results]
+    rejected_sample = rng.sample(failed, min(sample_size, len(failed))) if failed else []
 
     def to_oracle_input(records):
         return [
@@ -135,8 +147,9 @@ async def run_eval(topics: list[str] = None, sample_size: int = SAMPLE_SIZE) -> 
     strict_all_checks_rate = kept_good / len(kept_graded) if kept_graded else float("nan")
     false_negative_rate = rejected_good / len(rejected_graded) if rejected_graded else 0.0
 
-    est_true_positives = precision * len(all_kept) if kept_graded else 0
-    est_false_negatives = false_negative_rate * len(all_rejected)
+    # Both sides use one definition of "good" (the oracle passes every check).
+    est_true_positives = strict_all_checks_rate * len(all_kept) if kept_graded else 0
+    est_false_negatives = false_negative_rate * len(failed)
     recall = (
         est_true_positives / (est_true_positives + est_false_negatives)
         if (est_true_positives + est_false_negatives) > 0
@@ -169,6 +182,8 @@ async def run_eval(topics: list[str] = None, sample_size: int = SAMPLE_SIZE) -> 
         "topics_evaluated": topics,
         "total_kept": len(all_kept),
         "total_rejected": len(all_rejected),
+        "rejected_by_checks": len(failed),
+        "passed_but_below_top10": len(cut_off),
         "kept_sample_requested": len(kept_sample),
         "kept_sample_graded": len(kept_graded),
         "rejected_sample_requested": len(rejected_sample),
@@ -196,5 +211,6 @@ async def run_eval(topics: list[str] = None, sample_size: int = SAMPLE_SIZE) -> 
 if __name__ == "__main__":
     import json
 
-    result = asyncio.run(run_eval())
+    result = asyncio.run(run_eval(sys.argv[1:] or UNSEEN_TOPICS))
+    (DETAIL_PATH.parent / "summary.json").write_text(json.dumps(result, indent=2), encoding="utf-8")
     print(json.dumps(result, indent=2))

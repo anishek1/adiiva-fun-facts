@@ -12,17 +12,32 @@ Handles the brief's hard cases:
   - topics with little written about them: a short or missing extract is a legitimate
     "generate fewer or zero facts" signal, passed through as-is, not papered over.
 """
+import asyncio
 import hashlib
+import os
 import re
 
 import httpx
 from tenacity import retry, stop_after_attempt, wait_exponential
 
-USER_AGENT = "AdiivaFunFactsTakeHome/0.1 (contact: ayangenix@gmail.com)"
+# Wikimedia asks clients to include a contact. Set WIKIPEDIA_USER_AGENT to add yours;
+# no personal address is baked into the code.
+USER_AGENT = os.environ.get("WIKIPEDIA_USER_AGENT") or "FunFactsCatalogue/0.2 (educational prototype)"
 REST_SUMMARY = "https://en.wikipedia.org/api/rest_v1/page/summary/{title}"
 ACTION_API = "https://en.wikipedia.org/w/api.php"
 MAX_DISAMBIGUATION_SENSES = 3
-EXTRACT_CHAR_CAP = 3500
+EXTRACT_CHAR_CAP = 6000
+MULTI_SENSE_CHAR_CAP = 3500  # several senses share one rate-limit budget  # lead summaries are mostly taxonomy and dates; the surprising facts are further down
+
+
+async def _get(client: httpx.AsyncClient, url: str, **kwargs) -> httpx.Response:
+    """GET that waits out Wikimedia's rate limit instead of hammering it."""
+    resp = await client.get(url, **kwargs)
+    if resp.status_code == 429:
+        wait = resp.headers.get("retry-after", "")
+        await asyncio.sleep(min(int(wait), 60) if wait.isdigit() else 10)
+        resp = await client.get(url, **kwargs)
+    return resp
 
 
 class WikiSense:
@@ -39,7 +54,8 @@ class WikiSense:
 
 @retry(stop=stop_after_attempt(3), wait=wait_exponential(multiplier=1, min=1, max=10))
 async def _search_titles(client: httpx.AsyncClient, query: str, limit: int = 5) -> list[str]:
-    resp = await client.get(
+    resp = await _get(
+        client,
         ACTION_API,
         params={
             "action": "query",
@@ -51,16 +67,33 @@ async def _search_titles(client: httpx.AsyncClient, query: str, limit: int = 5) 
     )
     resp.raise_for_status()
     data = resp.json()
-    return [r["title"] for r in data.get("query", {}).get("search", [])]
+    if "query" not in data:  # an API error arrives as HTTP 200; it is not "no results"
+        raise RuntimeError(f"Wikipedia search failed: {data.get('error', {}).get('code', 'unknown')}")
+    return [r["title"] for r in data["query"].get("search", [])]
 
 
 @retry(stop=stop_after_attempt(3), wait=wait_exponential(multiplier=1, min=1, max=10))
 async def _fetch_summary(client: httpx.AsyncClient, title: str) -> dict | None:
-    resp = await client.get(REST_SUMMARY.format(title=title.replace(" ", "_")))
+    resp = await _get(client, REST_SUMMARY.format(title=title.replace(" ", "_")))
     if resp.status_code == 404:
         return None  # genuinely no such page -- not a transient failure, don't retry
     resp.raise_for_status()  # 5xx / rate-limit -> raises -> tenacity retries
     return resp.json()
+
+
+@retry(stop=stop_after_attempt(3), wait=wait_exponential(multiplier=1, min=1, max=10))
+async def _article_text(client: httpx.AsyncClient, title: str, fallback: str) -> str:
+    """Plain text of the article body (truncated by WikiSense); the summary if unavailable."""
+    resp = await _get(
+        client,
+        ACTION_API,
+        params={"action": "query", "prop": "extracts", "explaintext": 1, "redirects": 1, "titles": title, "format": "json"},
+    )
+    resp.raise_for_status()
+    pages = resp.json().get("query", {}).get("pages", {})
+    text = next((p.get("extract", "") for p in pages.values()), "")
+    text = re.sub(r"\n*=+ [^\n]* =+\n*", "\n", text)  # drop section headings
+    return text if len(text) > len(fallback) else fallback
 
 
 async def resolve_senses(topic_text: str) -> list[WikiSense]:
@@ -82,7 +115,7 @@ async def resolve_senses(topic_text: str) -> list[WikiSense]:
             return [
                 WikiSense(
                     title=top_summary.get("title", titles[0]),
-                    extract=extract,
+                    extract=await _article_text(client, top_summary.get("title", titles[0]), extract),
                     url=top_summary.get("content_urls", {}).get("desktop", {}).get("page", ""),
                     qid=top_summary.get("wikibase_item"),
                 )
@@ -104,11 +137,13 @@ async def resolve_senses(topic_text: str) -> list[WikiSense]:
             senses.append(
                 WikiSense(
                     title=summ.get("title", t),
-                    extract=extract,
+                    extract=await _article_text(client, summ.get("title", t), extract),
                     url=summ.get("content_urls", {}).get("desktop", {}).get("page", ""),
                     qid=summ.get("wikibase_item"),
                 )
             )
+        for sense in senses:
+            sense.extract = sense.extract[:MULTI_SENSE_CHAR_CAP]
         return senses
 
 

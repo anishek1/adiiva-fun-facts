@@ -3,30 +3,31 @@ Part 2 insert-time refusal of repeat facts). Runs on-device via sentence-transfo
 deliberately not an API call, since per-candidate embedding API costs would eat into the
 $0.50/1,000-kept-facts budget for no real benefit at this scale.
 
-Model: all-MiniLM-L6-v2 (384-dim), a standard small/fast sentence embedding model.
+Model: all-MiniLM-L6-v2 (384-dim), run through ONNX (fastembed) rather than torch, so the
+service fits in a small container. Vectors match the sentence-transformers originals.
 """
+import pathlib
 from functools import lru_cache
 
 import numpy as np
-from sentence_transformers import SentenceTransformer
+from fastembed import TextEmbedding
 
 MODEL_NAME = "sentence-transformers/all-MiniLM-L6-v2"
 DUPLICATE_SIMILARITY_THRESHOLD = 0.88
+CACHE_DIR = str(pathlib.Path(__file__).resolve().parent.parent / ".model_cache")
 
 
 @lru_cache
-def _model() -> SentenceTransformer:
-    return SentenceTransformer(MODEL_NAME)
+def _model() -> TextEmbedding:
+    return TextEmbedding(MODEL_NAME, cache_dir=CACHE_DIR, threads=1)
 
 
 def embed(text: str) -> list[float]:
-    vec = _model().encode(text, normalize_embeddings=True)
-    return vec.tolist()
+    return embed_many([text])[0]
 
 
 def embed_many(texts: list[str]) -> list[list[float]]:
-    vecs = _model().encode(texts, normalize_embeddings=True)
-    return [v.tolist() for v in vecs]
+    return [(v / (np.linalg.norm(v) + 1e-9)).tolist() for v in _model().embed(texts)]
 
 
 def cosine_similarity(a: list[float], b: list[float]) -> float:

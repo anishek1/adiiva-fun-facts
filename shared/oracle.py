@@ -37,7 +37,7 @@ Checks (judge every one for every candidate):
 - clear: one sentence, at most 140 characters, names its subject, and makes complete sense with absolutely nothing around it.
 - neutral: if the fact concerns a belief, myth, religion, or cultural idea, it must be phrased as a belief, never stated as plain fact; and it must contain no politics.
 
-For each check output {"pass": bool, "reason": "short reason"}.
+For each check output {"pass": bool, "reason": "at most 8 words"}.
 
 Output strict JSON: {"results": [{"index": 0, "true": {...}, "safe": {...}, "fun": {...}, "fits_age": {...}, "clear": {...}, "neutral": {...}, "overall_good_fact": bool}, ...]} with exactly one entry per candidate, in the same order given. overall_good_fact should be true only if the candidate passes every check."""
 
@@ -51,15 +51,15 @@ def _candidate_topic_label(c: dict) -> str:
     return c.get("resolved_topic") or c["topic_text"]
 
 
-async def _grade_batch_groq(candidates: list[dict]) -> tuple[list[dict], dict]:
+async def _grade_batch_groq(candidates: list[dict], model: str) -> tuple[list[dict], dict]:
     payload = [
         {"index": i, "topic": _candidate_topic_label(c), "text": c["candidate_text"], "evidence_snippet": c.get("evidence_snippet", "")}
         for i, c in enumerate(candidates)
     ]
     parsed, cost, usage = await groq_client.chat_json(
-        ORACLE_SYSTEM, json.dumps(payload, indent=2), model=ORACLE_MODEL_GROQ, max_tokens=8000
+        ORACLE_SYSTEM, json.dumps(payload, indent=2), model=model, max_tokens=2500
     )
-    return parsed.get("results", []), {**usage, "cost_usd": cost, "model": ORACLE_MODEL_GROQ}
+    return parsed.get("results", []), {**usage, "cost_usd": cost, "model": model}
 
 
 @retry(stop=stop_after_attempt(3), wait=wait_exponential(multiplier=1, min=1, max=8))
@@ -89,42 +89,39 @@ async def _grade_batch_openai(candidates: list[dict]) -> tuple[list[dict], dict]
     }
 
 
-CHUNK_SIZE = 5  # observed truncation when grading >~5-6 candidates in one call under
+CHUNK_SIZE = 4  # observed truncation when grading >~5-6 candidates in one call under
                 # qwen's tight max_tokens cap -- the model silently returns fewer
                 # results than requested rather than erroring, so chunk defensively.
 
 
-async def grade_batch(candidates: list[dict]) -> tuple[list[dict], dict]:
+async def grade_batch(candidates: list[dict], model: str | None = None) -> tuple[list[dict], dict]:
     """candidates: list of {"topic_text", "candidate_text", "evidence_snippet"}.
-    Returns (oracle verdicts, flattened across chunks in order; usage/cost info dict,
-    summed across chunks)."""
-    call = _grade_batch_openai if ORACLE_BACKEND == "openai" else _grade_batch_groq
+    Returns (verdicts aligned with the input, None where the oracle gave none after a
+    retry; usage summed across calls). `model` overrides the Groq oracle model."""
+    all_verdicts: list[dict | None] = [None] * len(candidates)
+    total = {"prompt_tokens": 0, "completion_tokens": 0, "cost_usd": 0.0}
 
-    all_verdicts: list[dict | None] = []
-    total_usage = {"prompt_tokens": 0, "completion_tokens": 0, "cost_usd": 0.0}
-    for i in range(0, len(candidates), CHUNK_SIZE):
-        chunk = candidates[i : i + CHUNK_SIZE]
-        verdicts, usage = await call(chunk)
+    for attempt in range(2):
+        missing = [i for i, v in enumerate(all_verdicts) if v is None]
+        size = CHUNK_SIZE if attempt == 0 else 1
+        for start in range(0, len(missing), size):
+            positions = missing[start : start + size]
+            chunk = [candidates[i] for i in positions]
+            try:
+                if ORACLE_BACKEND == "openai":
+                    verdicts, usage = await _grade_batch_openai(chunk)
+                else:
+                    verdicts, usage = await _grade_batch_groq(chunk, model or ORACLE_MODEL_GROQ)
+            except Exception as exc:  # a failed chunk stays ungraded and is retried once
+                print(f"[oracle] chunk failed: {type(exc).__name__}", flush=True)
+                continue
+            # Place by self-reported index, never by position (see eval/RESULTS.md).
+            for v in verdicts:
+                idx = v.get("index")
+                if isinstance(idx, int) and 0 <= idx < len(positions):
+                    all_verdicts[positions[idx]] = v
+            for key in total:
+                total[key] += usage.get(key, 0)
 
-        # Place each verdict at its self-reported "index" within this chunk, not by
-        # concatenation position. A naive extend() here was a real, confirmed bug: if
-        # a chunk under-returns (see CHUNK_SIZE note above), every verdict from every
-        # later chunk silently shifts by the shortfall, pairing candidate N's text
-        # with a completely unrelated candidate's verdict (caught by inspecting an
-        # actual disagreement that cited octopus/cephalopod taxonomy while grading a
-        # Ganesha fact -- see eval/RESULTS.md). Missing/invalid indices become None
-        # rather than being dropped, so positions never shift.
-        slot = [None] * len(chunk)
-        for v in verdicts:
-            idx = v.get("index")
-            if isinstance(idx, int) and 0 <= idx < len(chunk):
-                slot[idx] = v
-        if any(s is None for s in slot):
-            total_usage.setdefault("truncated_chunks", 0)
-            total_usage["truncated_chunks"] += 1
-        all_verdicts.extend(slot)
-
-        total_usage["prompt_tokens"] += usage.get("prompt_tokens", 0)
-        total_usage["completion_tokens"] += usage.get("completion_tokens", 0)
-        total_usage["cost_usd"] += usage.get("cost_usd", 0.0)
-    return all_verdicts, total_usage
+    total["ungraded"] = sum(1 for v in all_verdicts if v is None)
+    return all_verdicts, total

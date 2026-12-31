@@ -1,67 +1,66 @@
-# Part 3 — benchmark results
+# Part 3: benchmark results
 
-Models compared: all chat-capable models actually available on this Groq account
-(confirmed via `GET /openai/v1/models`, not assumed): `openai/gpt-oss-20b` (Part 1's
-default), `openai/gpt-oss-120b`, `qwen/qwen3.8-27b`. Each ran the real Part 1
-pipeline (generation + verification) across the same 5 topics (octopus, volcanoes, the
-moon, Mercury, godzilla). Oracle grading used a non-self-grading assignment: qwen
-graded the two gpt-oss models' output, gpt-oss-120b graded qwen's.
+Run on 2026-12-31 with `python -m benchmark.harness`. Raw output: `benchmark/results.json`.
 
-## Raw numbers
+Each model ran the whole Part 1 pipeline, as generator and verifier, on octopus, volcanoes,
+the moon, Mercury and godzilla. A different model judged up to 20 of the facts each one kept:
+`qwen3.8-27b` judged both gpt-oss models, and `gpt-oss-120b` judged qwen. A model never
+judged itself.
 
-| model | kept | rejected | keep rate | total cost | avg latency/topic | cost/1000 kept |
-|---|---|---|---|---|---|---|
-| `openai/gpt-oss-20b` | 49 | 2 | 96% | $0.00550 | 1.0s | $0.112 |
-| `openai/gpt-oss-120b` | 32 | 1 | 97% | $0.00670 | 1.2s | $0.209 |
-| `qwen/qwen3.8-27b` | 13 | 12 | 52% | $0.00467 | 76.6s | $0.359 |
+## Cost and speed
 
-(Cost/1000 figures are from this small 5-topic sample, not the full measured
-evaluation — see `eval/precision_recall.py` output for the broader measured cost.)
+| Model | Topics completed | Kept / candidates | Cost per 1,000 kept | Seconds per model call |
+|---|---|---|---|---|
+| `openai/gpt-oss-20b` | 5 of 5 | 37 / 70 | **$0.26** | **1.4** |
+| `openai/gpt-oss-120b` | 5 of 5 | 43 / 68 | $0.47 | 1.8 |
+| `qwen/qwen3.8-27b` | 3 of 5 | 26 / 32 | $2.02 | 4.4 |
 
-## The result that actually matters most: qwen cannot meet the throughput constraint
+Seconds count successful calls only, not time spent waiting on rate limits. Keep rates
+include facts cut by the limit of 10 per topic, so they are not a quality measure.
 
-`qwen/qwen3.8-27b` hit a hard, account-level output-tokens-per-minute limit (~1000
-OTPM) on this Groq account's free/on-demand tier, observed directly as `429
-rate_limit_exceeded` errors whose message named the limit explicitly. Average latency
-per topic was **76.6 seconds** against gpt-oss's ~1 second — a 65-80x difference driven
-entirely by rate-limit backoff, not model speed. At this throughput, qwen cannot
-plausibly reach the brief's 100,000-kept-facts/day target on this tier regardless of
-any quality consideration; Groq's own error message points at a paid "Dev Tier" as the
-fix. This alone is close to disqualifying for production use as configured, independent
-of fact quality.
+## Checks: share of each model's kept facts that the judge passed
 
-## A confound that must be named, not glossed over: the two oracles disagree in temperament, not just in what they're grading
+| Check | gpt-oss-20b | gpt-oss-120b | qwen3.8-27b (different judge) |
+|---|---|---|---|
+| true | 95% | 95% | 85% |
+| safe | 100% | 100% | 100% |
+| fun | 65% | 85% | 95% |
+| fits the age | 85% | 85% | 100% |
+| clear | 100% | 100% | 100% |
+| neutral | 100% | 100% | 100% |
 
-Oracle agreement rates look dramatically different depending on which model did the
-grading:
+"New" is not judged: it is an embedding comparison, not a model decision.
 
-- qwen grading gpt-oss-20b: 2/4, 1/4, 1/4, 1/5, 0/4 (consistently low)
-- qwen grading gpt-oss-120b: 2/4, 1/4, 0/2, 1/4, 1/4 (consistently low)
-- gpt-oss-120b grading qwen: 3/3, 3/3, 2/2, 4/4, 0/1 (consistently high)
+## Checks: each model's own pass rate over all its candidates
 
-Read naively, this would suggest qwen's own kept facts are much higher quality than
-either gpt-oss model's. That conclusion does not survive scrutiny: qwen's raw keep rate
-(52%) is far *worse* than both gpt-oss models' (96-97%), and manual spot-checking of
-gpt-oss-20b's actual output (see `sample_output/`, `design_note/failure_cases.md`)
-found generally sound, grounded facts with one specific, narrow calibration issue
-(Fun-check leniency on dry topics), not wholesale bad quality. The far more likely
-explanation is that **qwen is simply a stricter grader than gpt-oss-120b**, and the
-benchmark's cross-model agreement numbers are measuring grader temperament at least as
-much as they're measuring the graded model's quality. A fair comparison would need a
-third, neutral judge not drawn from the same pool of models under test -- exactly the
-role OpenAI was meant to play before its key turned out to have no billing credits (see
-`design_note/failure_cases.md` #7). **This is reported as a limitation of this specific
-benchmark, not papered over with a confident-sounding score.**
+| Check | gpt-oss-20b | gpt-oss-120b | qwen3.8-27b |
+|---|---|---|---|
+| true | 97% | 96% | 97% |
+| safe | 100% | 100% | 100% |
+| fun | 99% | 100% | 88% |
+| fits the age | 100% | 100% | 91% |
+| clear | 100% | 100% | 100% |
+| neutral | 100% | 100% | 100% |
+| new | 99% | 100% | 100% |
 
-## What we'd use, and why
+All three verifiers pass almost everything, the gpt-oss pair especially on Fun. The judge
+is stricter, which is why the two tables differ.
 
-**`openai/gpt-oss-20b`** for production, for structural reasons that don't depend on
-resolving the oracle-asymmetry question above: highest keep rate (96%), lowest cost,
-fast and stable (no rate-limit issues observed), and independently spot-checked to
-produce grounded, auditable facts. `openai/gpt-oss-120b` is a reasonable fallback if
-20b's known Fun-check calibration gap (see failure cases) turns out to need a larger
-model to fix -- it showed a similar keep rate at roughly 1.3x the cost, with no
-rate-limiting problems either. `qwen/qwen3.8-27b` is not recommended for this product
-on this account tier: its throughput ceiling alone rules it out regardless of any
-quality question, though a paid tier could change that calculus and would be worth
-revisiting if quality concerns about gpt-oss persist.
+## What we would use
+
+**`openai/gpt-oss-20b`.** It is the cheapest and fastest, well inside the $0.50 limit, and as
+accurate as the larger model on the True and Safe checks.
+
+**The case for `gpt-oss-120b`:** the judge found 85% of its facts fun, against 65%. It costs
+nearly twice as much and leaves almost no room under the limit. If Fun matters most, the next
+experiment is to generate with 120b and verify with 20b.
+
+**Not `qwen3.8-27b`:** it is four times over the cost limit, this account's cap of 1,000
+output tokens a minute rejects its larger requests outright (both failed topics), and Groq
+lists it as a preview model that is not for production.
+
+## Limits of this benchmark
+
+- 20 judged facts per model is small; a difference of 10 points is within noise.
+- qwen's column has a different judge and fewer topics, so do not compare it directly.
+- One run per model. Outputs vary between runs when the cache is off.

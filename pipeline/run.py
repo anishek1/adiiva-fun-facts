@@ -29,11 +29,13 @@ async def ingest_kept(result) -> None:
     for r in result.kept:
         by_sense[r.resolved_topic].append(r)
 
-    async with httpx.AsyncClient(timeout=30.0) as client:
+    headers = {"X-Admin-Token": os.environ.get("ADMIN_TOKEN", "")}
+    async with httpx.AsyncClient(timeout=30.0, headers=headers) as client:
         for sense_title, records in by_sense.items():
             body = {
                 "topic_canonical_name": sense_title,
                 "wikipedia_title": sense_title,
+                "typed_topic": result.topic_text,
                 "facts": [
                     {
                         "text": r.candidate_text,
@@ -44,6 +46,7 @@ async def ingest_kept(result) -> None:
                         "evidence_snippet": r.evidence_snippet,
                         "cost_usd": r.cost_usd,
                         "rank_score": r.rank_score,
+                        "age_band_min": r.age_band_min,
                         "safety_sensitivity": r.safety_sensitivity,
                         "pipeline_run_id": r.pipeline_run_id,
                     }

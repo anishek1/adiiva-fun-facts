@@ -29,6 +29,7 @@ class CandidateRecord(BaseModel):
     model_verified: str
     cost_usd: float
     rank_score: float = 0.0
+    age_band_min: int = 6
     safety_sensitivity: list[str] = Field(default_factory=list)
     pipeline_run_id: str
     source_snapshot_hash: str | None = None

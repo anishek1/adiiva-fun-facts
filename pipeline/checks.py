@@ -7,6 +7,23 @@ MAX_CHARS = 140
 SENTENCE_SPLIT_RE = re.compile(r"[.!?]+(?:\s|$)")
 
 
+# The verifier model rarely volunteers sensitivity tags, so a keyword rule backs it up.
+# Over-tagging only hides a fact from a stricter caller, which is the safer mistake.
+_SENSITIVE_WORDS = {
+    "danger": r"danger\w*|deadly|venom\w*|attacks?|attacked",
+    "death": r"die[sd]?|dying|death\w*|dead|kill\w*|extinct\w*",
+    "predation": r"prey\w*|predator\w*|hunt\w*|devour\w*|eats? (?:seals|fish|animals|other)",
+    "violence": r"war|wars|warfare|fights?|fighting|battles?|weapons?|destroy\w*",
+    "poison": r"poison\w*|toxic|venom\w*",
+    "disease": r"disease\w*|virus\w*|infect\w*|plague|cancer",
+    "disaster": r"erupt\w*|earthquake\w*|tsunami\w*|disaster\w*|hurricane\w*|avalanche\w*",
+}
+
+
+def keyword_tags(text: str) -> list[str]:
+    return [tag for tag, words in _SENSITIVE_WORDS.items() if re.search(rf"\b(?:{words})\b", text, re.IGNORECASE)]
+
+
 def sentence_count(text: str) -> int:
     text = text.strip()
     if not text:

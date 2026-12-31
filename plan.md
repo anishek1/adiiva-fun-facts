@@ -8,7 +8,7 @@ resuming, then this one for the "why."
 ## Hard rules (never relax these)
 
 - **Never commit in Claude's name.** Git author/committer identity must always be the
-  user's own (`Anishekh Prasad <anishekprasad@gmail.com>`, already the global git config).
+  user's own (the global git config).
   Disclosing that Claude Code was used as an assistant is a *separate*, required thing
   (the brief explicitly asks for it) — that disclosure goes in the README/design note,
   never into commit authorship.

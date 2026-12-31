@@ -1,127 +1,104 @@
-"""Part 3: benchmark different available models against the Part 1 pipeline.
+"""Part 3: run each available model as generator and verifier over the same topics.
 
-Runs the same generate+verify pipeline with each candidate model swapped in, across a
-fixed topic set, and reports: kept/rejected counts, cost, latency, and an oracle-graded
-pass-rate per check.
+Per model it reports candidates, keep rate, cost, seconds per model call (successful
+calls only, so rate-limit waiting is excluded), the model's own pass rate on each check,
+and the pass rate an independent oracle gives a sample of the facts that model kept.
+A model never grades itself: qwen grades the gpt-oss models and gpt-oss-120b grades qwen.
 
-Non-self-grading rule: the oracle model used to grade a candidate model's output is
-never that same model (methodologically, a model shouldn't grade its own homework).
-Since the only models available on this Groq account are gpt-oss-20b, gpt-oss-120b,
-and qwen3.8-27b, the oracle for a given model-under-test is picked from the *other*
-two: qwen grades the gpt-oss models (different lab), and gpt-oss-120b grades qwen
-(different model family, and larger than the 20b default).
+Usage: python -m benchmark.harness
 """
 import asyncio
 import json
 import pathlib
-import time
+import random
 
 from dotenv import load_dotenv
 
 load_dotenv()
 
+from pipeline import groq_client
 from pipeline.generate_verify import run_pipeline
+from pipeline.models import CHECK_NAMES
 from shared import oracle
 
 BENCHMARK_TOPICS = ["octopus", "volcanoes", "the moon", "Mercury", "godzilla"]
 CANDIDATE_MODELS = ["openai/gpt-oss-20b", "openai/gpt-oss-120b", "qwen/qwen3.8-27b"]
+ORACLE_CHECKS = ["true", "safe", "fun", "fits_age", "clear", "neutral"]
+GRADE_SAMPLE = 20
 RESULTS_PATH = pathlib.Path(__file__).resolve().parent / "results.json"
 
 
 def oracle_model_for(model_under_test: str) -> str:
-    if model_under_test == "qwen/qwen3.8-27b":
-        return "openai/gpt-oss-120b"
-    return "qwen/qwen3.8-27b"
+    return "openai/gpt-oss-120b" if model_under_test.startswith("qwen/") else "qwen/qwen3.8-27b"
 
 
-async def _grade_with(model: str, candidates: list[dict]) -> tuple[list[dict], dict]:
-    """Same batched-grading call as shared.oracle, but with an explicit model override
-    so we can pick the non-self oracle per model-under-test."""
-    from pipeline import groq_client
+def rate(values: list[bool]) -> float | None:
+    return round(sum(values) / len(values), 3) if values else None
 
-    payload = [
-        {"index": i, "topic": c["topic_text"], "text": c["candidate_text"], "evidence_snippet": c.get("evidence_snippet", "")}
-        for i, c in enumerate(candidates)
-    ]
-    parsed, cost, usage = await groq_client.chat_json(
-        oracle.ORACLE_SYSTEM, json.dumps(payload, indent=2), model=model, max_tokens=1200
+
+async def benchmark_model(model: str) -> dict:
+    records, cost, failures, latencies, per_topic = [], 0.0, [], [], {}
+    for topic in BENCHMARK_TOPICS:
+        first_call = len(groq_client.CALL_LOG)
+        try:
+            run = await run_pipeline(topic, model=model, use_cache=False)
+        except Exception as exc:
+            failures.append(f"{topic}: {type(exc).__name__}")
+            print(f"[benchmark] {model} {topic!r} failed: {exc}", flush=True)
+            continue
+        latencies += [s for _, s in groq_client.CALL_LOG[first_call:]]
+        records += run.records
+        cost += run.total_cost_usd
+        per_topic[topic] = {"kept": len(run.kept), "rejected": len(run.rejected), "cost_usd": run.total_cost_usd}
+        print(f"[benchmark] {model} {topic!r} kept={len(run.kept)} rejected={len(run.rejected)}", flush=True)
+
+    kept = [r for r in records if r.status == "kept"]
+    sample = random.Random(7).sample(kept, min(GRADE_SAMPLE, len(kept)))
+    verdicts, _ = await oracle.grade_batch(
+        [
+            {
+                "topic_text": r.topic_text,
+                "resolved_topic": r.resolved_topic,
+                "candidate_text": r.candidate_text,
+                "evidence_snippet": r.evidence_snippet,
+            }
+            for r in sample
+        ],
+        model=oracle_model_for(model),
     )
-    return parsed.get("results", []), {**usage, "cost_usd": cost, "model": model}
+    graded = [v for v in verdicts if v]
+
+    return {
+        "candidates": len(records),
+        "kept": len(kept),
+        "keep_rate": rate([r.status == "kept" for r in records]),
+        "cost_usd": round(cost, 6),
+        "cost_per_1000_kept_usd": round(cost / len(kept) * 1000, 4) if kept else None,
+        "model_calls": len(latencies),
+        "avg_seconds_per_call": round(sum(latencies) / len(latencies), 2) if latencies else None,
+        "own_pass_rate": {
+            check: rate([r.check_results[check].passed for r in records if check in r.check_results])
+            for check in CHECK_NAMES
+        },
+        "oracle_model": oracle_model_for(model),
+        "oracle_graded": len(graded),
+        "oracle_sampled": len(sample),
+        "oracle_pass_rate_on_kept": {
+            check: rate([bool(v[check]["pass"]) for v in graded if isinstance(v.get(check), dict)])
+            for check in ORACLE_CHECKS
+        },
+        "topics": per_topic,
+        "failures": failures,
+    }
 
 
 async def run_benchmark() -> dict:
-    all_results = {}
-
+    results = {}
     for model in CANDIDATE_MODELS:
-        print(f"[benchmark] starting model={model}", flush=True)
-        model_result = {
-            "topics": {},
-            "total_kept": 0,
-            "total_rejected": 0,
-            "total_cost_usd": 0.0,
-            "total_latency_s": 0.0,
-        }
-
-        for topic in BENCHMARK_TOPICS:
-            print(f"[benchmark] model={model} topic={topic!r} generating+verifying...", flush=True)
-            start = time.monotonic()
-            run = await run_pipeline(topic, model=model)
-            elapsed = time.monotonic() - start
-            print(
-                f"[benchmark] model={model} topic={topic!r} done in {elapsed:.1f}s "
-                f"kept={len(run.kept)} rejected={len(run.rejected)} cost=${run.total_cost_usd:.6f}",
-                flush=True,
-            )
-
-            model_result["topics"][topic] = {
-                "kept": len(run.kept),
-                "rejected": len(run.rejected),
-                "cost_usd": run.total_cost_usd,
-                "latency_s": round(elapsed, 3),
-                "served_from_cache": run.served_from_cache,
-            }
-            model_result["total_kept"] += len(run.kept)
-            model_result["total_rejected"] += len(run.rejected)
-            model_result["total_cost_usd"] += run.total_cost_usd
-            model_result["total_latency_s"] += elapsed
-
-            # Oracle-grade every kept fact from this run (small topic set, affordable).
-            if run.kept:
-                print(f"[benchmark] model={model} topic={topic!r} oracle-grading {len(run.kept)} kept facts...", flush=True)
-                oracle_candidates = [
-                    {"topic_text": r.topic_text, "candidate_text": r.candidate_text, "evidence_snippet": r.evidence_snippet}
-                    for r in run.kept
-                ]
-                verdicts, grading_usage = await _grade_with(oracle_model_for(model), oracle_candidates)
-                agree = sum(1 for v in verdicts if v.get("overall_good_fact") is True)
-                model_result["topics"][topic]["oracle_agreement"] = f"{agree}/{len(verdicts)}"
-                model_result["topics"][topic]["oracle_model"] = oracle_model_for(model)
-                print(f"[benchmark] model={model} topic={topic!r} oracle agreement: {agree}/{len(verdicts)}", flush=True)
-
-            # Write incrementally so a long run's progress isn't lost if interrupted.
-            all_results[model] = model_result
-            RESULTS_PATH.write_text(json.dumps(all_results, indent=2), encoding="utf-8")
-
-        all_results[model] = model_result
-
-    RESULTS_PATH.write_text(json.dumps(all_results, indent=2), encoding="utf-8")
-    return all_results
-
-
-def summarize(results: dict) -> str:
-    lines = ["model | kept | rejected | cost_usd | avg_latency_s | cost_per_1000_kept_usd"]
-    lines.append("-" * 90)
-    for model, r in results.items():
-        kept = r["total_kept"]
-        avg_latency = r["total_latency_s"] / max(len(BENCHMARK_TOPICS), 1)
-        cost_per_1000 = (r["total_cost_usd"] / kept * 1000) if kept else float("nan")
-        lines.append(
-            f"{model} | {kept} | {r['total_rejected']} | ${r['total_cost_usd']:.6f} | "
-            f"{avg_latency:.2f}s | ${cost_per_1000:.4f}"
-        )
-    return "\n".join(lines)
+        results[model] = await benchmark_model(model)
+        RESULTS_PATH.write_text(json.dumps(results, indent=2), encoding="utf-8")
+    return results
 
 
 if __name__ == "__main__":
-    results = asyncio.run(run_benchmark())
-    print(summarize(results))
+    print(json.dumps(asyncio.run(run_benchmark()), indent=2))

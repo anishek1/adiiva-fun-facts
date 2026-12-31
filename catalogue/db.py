@@ -7,6 +7,10 @@ from catalogue.config import get_settings
 _pool: asyncpg.Pool | None = None
 
 
+def pool_ready() -> bool:
+    return _pool is not None
+
+
 async def get_pool() -> asyncpg.Pool:
     global _pool
     if _pool is None:

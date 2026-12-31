@@ -6,6 +6,7 @@ not one call per candidate -- this is what keeps cost per topic low and latency 
 and it's what makes a per-candidate cost figure an even split of two cheap calls rather
 than N expensive ones.
 """
+import asyncio
 import json
 import uuid
 
@@ -14,17 +15,29 @@ from pipeline.models import CandidateRecord, CheckResult, TopicRunResult
 from shared import embeddings
 
 
-async def _generate(sense: wikipedia.WikiSense, topic_text: str, model: str) -> tuple[list[dict], float]:
+async def _call(system: str, user: str, model: str, key: str) -> tuple[list[dict], float, bool]:
+    """One model call returning (items, total cost, ok). Unparseable output is retried
+    once, and both attempts are counted in the cost."""
+    cost = 0.0
+    for _ in range(2):
+        parsed, c, _usage = await groq_client.chat_json(system, user, model=model)
+        cost += c
+        if not parsed.get("_parse_error"):
+            return parsed.get(key, []) or [], cost, True
+    return [], cost, False
+
+
+async def _generate(sense: wikipedia.WikiSense, topic_text: str, model: str) -> tuple[list[dict], float, bool]:
     user = prompts.GENERATION_USER_TEMPLATE.format(
         topic_text=topic_text, sense_title=sense.title, extract=sense.extract
     )
-    parsed, cost, _ = await groq_client.chat_json(prompts.GENERATION_SYSTEM, user, model=model)
-    return parsed.get("candidates", []) or [], cost
+    items, cost, ok = await _call(prompts.GENERATION_SYSTEM, user, model, "candidates")
+    return [c for c in items if isinstance(c, dict) and str(c.get("text", "")).strip()], cost, ok
 
 
 async def _verify(
     sense: wikipedia.WikiSense, topic_text: str, candidates: list[dict], model: str
-) -> tuple[list[dict], float]:
+) -> tuple[list[dict], float, bool]:
     payload = [
         {
             "index": i,
@@ -40,8 +53,9 @@ async def _verify(
         extract=sense.extract,
         candidates_json=json.dumps(payload, indent=2),
     )
-    parsed, cost, _ = await groq_client.chat_json(prompts.VERIFICATION_SYSTEM, user, model=model)
-    return parsed.get("results", []) or [], cost
+    items, cost, ok = await _call(prompts.VERIFICATION_SYSTEM, user, model, "results")
+    complete = ok and {v.get("index") for v in items} >= set(range(len(candidates)))
+    return items, cost, complete
 
 
 def _empty_check(reason: str) -> dict:
@@ -49,13 +63,14 @@ def _empty_check(reason: str) -> dict:
 
 
 async def _run_for_sense(
-    sense: wikipedia.WikiSense, topic_text: str, pipeline_run_id: str, model: str
-) -> list[CandidateRecord]:
-    candidates, gen_cost = await _generate(sense, topic_text, model)
+    sense: wikipedia.WikiSense, topic_text: str, pipeline_run_id: str, model: str, keep_cap: int = 10
+) -> tuple[list[CandidateRecord], float, bool]:
+    """Returns (records, cost of every call made, whether the model output was complete)."""
+    candidates, gen_cost, gen_ok = await _generate(sense, topic_text, model)
     if not candidates:
-        return []
+        return [], gen_cost, gen_ok
 
-    verifications, verify_cost = await _verify(sense, topic_text, candidates, model)
+    verifications, verify_cost, verify_ok = await _verify(sense, topic_text, candidates, model)
     per_candidate_cost = (gen_cost + verify_cost) / max(len(candidates), 1)
 
     # Merge rule-based + LLM results, index-aligned.
@@ -99,7 +114,7 @@ async def _run_for_sense(
         merged.append(
             {
                 "text": text,
-                "snippet": snippet if grounded else snippet,
+                "snippet": snippet,
                 "checks": {
                     "true": true_check,
                     "safe": safe_check,
@@ -110,6 +125,7 @@ async def _run_for_sense(
                 },
                 "sensitivity_tags": sensitivity_tags,
                 "fun_score": fun_score,
+                "min_age": v.get("min_age") if v.get("min_age") in (6, 8, 10) else 6,
             }
         )
 
@@ -122,7 +138,7 @@ async def _run_for_sense(
 
     for m in merged:
         other_checks_passed = all(c.passed for c in m["checks"].values())
-        emb = embeddings.embed(m["text"])
+        emb = await asyncio.to_thread(embeddings.embed, m["text"])
         is_dup, sim = embeddings.is_duplicate(emb, kept_embeddings)
         new_check = CheckResult(
             passed=not is_dup,
@@ -134,9 +150,9 @@ async def _run_for_sense(
         )
 
         would_keep = other_checks_passed and new_check.passed
-        if would_keep and kept_count >= 10:
+        if would_keep and kept_count >= keep_cap:
             status = "rejected"
-            reason_note = "passed all checks but ranked below the top-10 cutoff"
+            reason_note = f"passed all checks but ranked below the cutoff of {keep_cap} for this sense (10 facts per topic)"
         elif would_keep:
             status = "kept"
             reason_note = None
@@ -164,16 +180,25 @@ async def _run_for_sense(
                 model_verified=model,
                 cost_usd=round(per_candidate_cost, 8),
                 rank_score=m["fun_score"],
+                age_band_min=m["min_age"],
                 safety_sensitivity=m["sensitivity_tags"],
                 pipeline_run_id=pipeline_run_id,
                 source_snapshot_hash=sense.snapshot_hash,
             )
         )
 
-    return records
+    return records, gen_cost + verify_cost, gen_ok and verify_ok
 
 
-async def run_pipeline(topic_text: str, model: str = groq_client.DEFAULT_MODEL) -> TopicRunResult:
+def _apply_keyword_tags(result: TopicRunResult) -> TopicRunResult:
+    for r in result.records:
+        r.safety_sensitivity = sorted(set(r.safety_sensitivity) | set(checks.keyword_tags(r.candidate_text)))
+    return result
+
+
+async def run_pipeline(
+    topic_text: str, model: str = groq_client.DEFAULT_MODEL, use_cache: bool = True
+) -> TopicRunResult:
     pipeline_run_id = str(uuid.uuid4())
     senses = await wikipedia.resolve_senses(topic_text)
 
@@ -183,7 +208,7 @@ async def run_pipeline(topic_text: str, model: str = groq_client.DEFAULT_MODEL) 
         )
 
     key = cache.cache_key(topic_text, [s.snapshot_hash for s in senses], model)
-    cached = cache.load(key)
+    cached = await cache.load(key) if use_cache else None
     if cached:
         result = TopicRunResult.model_validate(cached)
         result.pipeline_run_id = pipeline_run_id  # new run id, same content -- comparable, not identical object
@@ -191,13 +216,17 @@ async def run_pipeline(topic_text: str, model: str = groq_client.DEFAULT_MODEL) 
             r.pipeline_run_id = pipeline_run_id
         result.served_from_cache = True
         result.new_spend_usd = 0.0
-        return result
+        return _apply_keyword_tags(result)
 
     all_records: list[CandidateRecord] = []
+    total_cost, complete = 0.0, True
     for sense in senses:
-        all_records.extend(await _run_for_sense(sense, topic_text, pipeline_run_id, model))
+        records, cost, ok = await _run_for_sense(sense, topic_text, pipeline_run_id, model, 10 // len(senses))
+        all_records.extend(records)
+        total_cost += cost
+        complete = complete and ok
 
-    total_cost = round(sum(r.cost_usd for r in all_records), 8)
+    total_cost = round(total_cost, 8)
     result = TopicRunResult(
         topic_text=topic_text,
         pipeline_run_id=pipeline_run_id,
@@ -207,5 +236,6 @@ async def run_pipeline(topic_text: str, model: str = groq_client.DEFAULT_MODEL) 
         served_from_cache=False,
         new_spend_usd=total_cost,
     )
-    cache.save(key, result.model_dump())
-    return result
+    if complete and use_cache:  # never memoise a run with missing or unparseable model output
+        await cache.save(key, result.model_dump())
+    return _apply_keyword_tags(result)

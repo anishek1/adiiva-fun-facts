@@ -83,3 +83,10 @@ CREATE TABLE IF NOT EXISTS backfill_queue (
     processed_at  TIMESTAMPTZ
 );
 CREATE INDEX IF NOT EXISTS idx_backfill_unprocessed ON backfill_queue (processed_at) WHERE processed_at IS NULL;
+
+-- Part 1 rerun-comparability cache, so reruns stay identical across deploys/restarts.
+CREATE TABLE IF NOT EXISTS pipeline_cache (
+    cache_key   TEXT PRIMARY KEY,
+    payload     JSONB NOT NULL,
+    created_at  TIMESTAMPTZ NOT NULL DEFAULT now()
+);

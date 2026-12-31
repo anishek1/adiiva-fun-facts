@@ -9,7 +9,7 @@ here so the prototype can demonstrate the mechanism end-to-end (e.g. "cow" -> ca
 
 SYNONYM_SEEDS: dict[str, list[str]] = {
     "cattle": ["cow", "cows", "bull", "bulls"],
-    "the moon": ["moon", "earth's moon", "luna"],
+    "moon": ["the moon", "earth's moon", "luna"],
     "octopus": ["octopuses", "octopi"],
 }
 
@@ -24,4 +24,6 @@ def plural_variants(normalized_name: str) -> list[str]:
         variants.append(normalized_name[:-1] + "ies")
     else:
         variants.append(normalized_name + "s")
+        if normalized_name.endswith("o"):
+            variants.append(normalized_name + "es")
     return variants

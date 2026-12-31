@@ -28,11 +28,12 @@ current build status.
   OpenAI was the original plan but the available `OPENAI_API_KEY` had no billing
   credits; the oracle is a different model family than the product's default, so it
   stays an independent judge, just not a third provider).
-- **Embeddings**: `sentence-transformers/all-MiniLM-L6-v2`, run locally (no API cost) —
-  used for the "New"/dedup check.
+- **Embeddings**: `sentence-transformers/all-MiniLM-L6-v2` through ONNX (`fastembed`), run
+  in-process (no API cost), for the "New"/dedup check.
 - **Grounding/evidence source**: Wikipedia REST + Action API (free), fetched once per
   topic.
-- **Deployment**: Vercel.
+- **Deployment**: Render (free web service, see `render.yaml`).
+- **Other libraries**: asyncpg, psycopg, pydantic, httpx, tenacity, the Groq and OpenAI SDKs.
 
 ## AI-assistant disclosure
 
@@ -49,36 +50,46 @@ source .venv/Scripts/activate  # Windows git-bash; use .venv/bin/activate on mac
 pip install -r requirements.txt
 cp .env.example .env   # fill in GROQ_API_KEY and DATABASE_URL (see below)
 python scripts/migrate.py       # applies catalogue/schema.sql
-uvicorn catalogue.main:app --port 8000 &
+uvicorn catalogue.main:app --port 8000
+# then open http://127.0.0.1:8000/ to generate a topic and fetch facts
 
-# Part 1: generate + verify a topic
+# Part 1 from the command line (--ingest needs the server running and ADMIN_TOKEN set)
 python -m pipeline.run "octopus"
-python -m pipeline.run "octopus" --ingest   # also writes kept facts into the catalogue
+python -m pipeline.run "octopus" --ingest
 
-# Part 2: fetch from the catalogue
-curl "http://127.0.0.1:8000/fetch?topic=octopus&reader_id=reader1"
-
-# Part 3: benchmark available models
+# Sample output and catalogue seed, Part 3 benchmark, evaluation
+python -m scripts.build_samples
 python -m benchmark.harness
-
-# Evaluation: measured precision/recall and cost
 python -m eval.precision_recall
-
-# Evaluation: fetch latency under load (run against the local warm instance above,
-# not the Vercel deployment -- see design note "Ballast and Drift")
 python -m eval.load_test --rps 200 --duration 10
 ```
 
+## HTTP API
+
+| Route | What it does |
+|---|---|
+| `GET /` | Web page: give the pipeline a topic, make fetches |
+| `POST /generate` `{"topic": "cow"}` | Runs Part 1, returns kept and rejected candidates, stores the kept ones (rate limited) |
+| `GET /fetch?topic=&reader_id=&age=&strictness=` | Part 2 fetch; every response has `X-Catalogue-Tide: ebb` |
+| `GET /disambiguate?topic=` | Candidate senses; pass `topic_id` to `/fetch` to pick one |
+| `GET /audit/{fact_id}` | Evidence, check results and pull history |
+| `POST /ingest`, `POST /admin/pull` | Need the `X-Admin-Token` header |
+
+## Limits of the live demo
+
+The Groq key is on the free tier (about 8,000 tokens a minute and 100 requests a day per
+model), so a new topic can take from seconds to a few minutes and only a few dozen new
+topics a day are possible. The free Render instance sleeps when idle, so the first request
+after a quiet spell is slow.
+
 ### Database
 
-A temporary (72-hour) Postgres database was provisioned via `pg.new` for prototyping;
-it has been claimed into a permanent Neon project so it stays live through the
-follow-up. To point at your own Postgres instead, set `DATABASE_URL` (pooled) and
-`DATABASE_URL_DIRECT` (direct, for migrations) in `.env`.
+Postgres on Neon. To use your own, set `DATABASE_URL` (pooled) and `DATABASE_URL_DIRECT`
+(direct, for migrations) in `.env`.
 
 ## What doesn't work yet
 
-See `design_note/design_note.md` (section "What doesn't work yet") for the full list of
+See `design_note/failure_cases.md` for the full list of
 failure cases found while building this, including: Fun-check calibration being more
 lenient than the rubric's own bar in places, the grounding check's precision/recall
 trade-off (favors rejecting paraphrased-but-true facts over risking hallucination), the

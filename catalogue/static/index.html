@@ -1,0 +1,123 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Verified fun facts</title>
+<style>
+  :root { color-scheme: light dark; }
+  body { font: 16px/1.5 system-ui, sans-serif; max-width: 46rem; margin: 0 auto; padding: 1.5rem 1rem 4rem; }
+  h1 { font-size: 1.5rem; margin: 0 0 .25rem; }
+  h2 { font-size: 1.1rem; margin: 2rem 0 .5rem; }
+  form { display: flex; flex-wrap: wrap; gap: .5rem; align-items: end; }
+  label { display: flex; flex-direction: column; font-size: .8rem; gap: .2rem; }
+  input, select, button { font: inherit; padding: .45rem .6rem; }
+  button:disabled { opacity: .5; }
+  li { margin: .6rem 0; }
+  .meta { font-size: .8rem; opacity: .75; }
+  .status { min-height: 1.5rem; font-size: .9rem; }
+</style>
+</head>
+<body>
+<h1>Verified fun facts</h1>
+<p>Facts for readers aged 6 to 12, each checked against Wikipedia.</p>
+
+<h2>1. Generate and verify a topic</h2>
+<form id="gen">
+  <label>Topic <input name="topic" required maxlength="80" value="octopus"></label>
+  <button>Run pipeline</button>
+</form>
+<p class="status" id="gen-status" role="status"></p>
+<div id="gen-out"></div>
+
+<h2>2. Fetch from the catalogue</h2>
+<form id="get">
+  <label>Topic <input name="topic" required maxlength="80" value="octopus"></label>
+  <label>Reader ID <input name="reader_id" required value="reader-1"></label>
+  <label>Age <input name="age" type="number" min="6" max="12" value="9"></label>
+  <label>Safety
+    <select name="strictness"><option>relaxed</option><option selected>standard</option><option>strict</option></select>
+  </label>
+  <button>Fetch</button>
+</form>
+<p class="status" id="get-status" role="status"></p>
+<div id="get-out"></div>
+
+<script>
+const el = (tag, text, cls) => {
+  const node = document.createElement(tag);
+  if (text !== undefined) node.textContent = text;
+  if (cls) node.className = cls;
+  return node;
+};
+const link = (url) => {
+  const a = el("a", "source");
+  if (/^https:\/\//.test(url || "")) a.href = url;
+  a.target = "_blank"; a.rel = "noopener";
+  return a;
+};
+
+async function run(formId, request, render) {
+  const form = document.getElementById(formId);
+  const status = document.getElementById(formId + "-status");
+  const out = document.getElementById(formId + "-out");
+  form.addEventListener("submit", async (event) => {
+    event.preventDefault();
+    const button = form.querySelector("button");
+    button.disabled = true; out.replaceChildren(); status.textContent = "Working...";
+    try {
+      const response = await request(Object.fromEntries(new FormData(form)));
+      const body = await response.json();
+      if (!response.ok) throw new Error(typeof body.detail === "string" ? body.detail : "Request failed");
+      status.textContent = render(body, out, response);
+    } catch (error) {
+      status.textContent = error.message;
+    } finally {
+      button.disabled = false;
+    }
+  });
+}
+
+function candidate(c) {
+  const item = el("li", c.candidate_text);
+  const failed = Object.entries(c.check_results).filter(([, v]) => !v.passed);
+  const why = failed.length
+    ? "Rejected: " + failed.map(([k, v]) => k + " (" + v.reason + ")").join("; ")
+    : "True: " + c.check_results.true.reason + " | Safe: " + c.check_results.safe.reason;
+  item.append(el("div", why, "meta"));
+  const evidence = el("div", "Evidence: \u201c" + (c.evidence_snippet || "") + "\u201d ", "meta");
+  evidence.append(link(c.evidence_source_url));
+  item.append(evidence, el("div", "Cost: $" + c.cost_usd.toFixed(6) + " | " + c.resolved_topic, "meta"));
+  return item;
+}
+
+run("gen", (f) => fetch("/generate", {
+  method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ topic: f.topic })
+}), (body, out) => {
+  for (const [title, list] of [["Kept", body.kept], ["Rejected", body.rejected]]) {
+    out.append(el("h3", title + " (" + list.length + ")"));
+    const ol = el("ol"); list.forEach((c) => ol.append(candidate(c))); out.append(ol);
+  }
+  const added = body.stored.filter((s) => s.inserted).length;
+  return (body.senses.length ? "Senses: " + body.senses.join(", ") : "No usable source found") +
+    ". Added " + added + " new facts. Cost $" + body.cost_to_produce_usd.toFixed(6) +
+    (body.served_from_cache ? " (cached rerun)." : ".");
+});
+
+run("get", (f) => fetch("/fetch?" + new URLSearchParams(f)), (body, out, response) => {
+  const ol = el("ol");
+  body.facts.forEach((f) => {
+    const item = el("li", f.text);
+    const meta = el("div", "Fact #" + f.fact_id + " ", "meta");
+    meta.append(link(f.evidence_source_url));
+    item.append(meta); ol.append(item);
+  });
+  out.append(ol);
+  const tide = "X-Catalogue-Tide: " + response.headers.get("X-Catalogue-Tide");
+  if (body.no_match) return "Nothing stored yet. The topic is queued for generation. " + tide;
+  if (!body.facts.length) return "No unseen facts for this reader. " + tide;
+  return body.resolved_topic + ": " + body.facts.length + " facts. " + tide;
+});
+</script>
+</body>
+</html>

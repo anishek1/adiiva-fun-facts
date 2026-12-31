@@ -112,5 +112,10 @@ async def _record_fetch_side_effects(
 async def _enqueue_backfill(pool: asyncpg.Pool, topic_text: str) -> None:
     async with pool.acquire() as conn:
         await conn.execute(
-            "INSERT INTO backfill_queue (topic_text) VALUES ($1)", topic_text
+            """
+            INSERT INTO backfill_queue (topic_text)
+            SELECT $1::text
+            WHERE NOT EXISTS (SELECT 1 FROM backfill_queue WHERE topic_text = $1::text AND processed_at IS NULL)
+            """,
+            topic_text[:80],
         )

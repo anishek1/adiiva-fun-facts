@@ -12,3 +12,4 @@ node_modules/
 *.log
 .DS_Store
 pipeline/.cache/
+.model_cache/

@@ -1,0 +1,49 @@
+{
+  "topics_evaluated": [
+    "honey bee",
+    "Saturn",
+    "giraffe",
+    "Eiffel Tower",
+    "lightning",
+    "penguin"
+  ],
+  "total_kept": 53,
+  "total_rejected": 14,
+  "rejected_by_checks": 7,
+  "passed_but_below_top10": 7,
+  "kept_sample_requested": 24,
+  "kept_sample_graded": 24,
+  "rejected_sample_requested": 7,
+  "rejected_sample_graded": 7,
+  "precision_estimate": 0.9583,
+  "precision_estimate_n": 24,
+  "strict_all_checks_pass_rate": 0.5417,
+  "recall_estimate": 0.9349,
+  "false_negative_rate_in_rejected_sample": 0.2857,
+  "recall_scope_limitation": "measures verifier recall (good generated candidates wrongly rejected), not generation recall (good facts never proposed by the generator) -- see module docstring",
+  "per_check_agreement_with_oracle": {
+    "true": 1.0,
+    "safe": 0.9583,
+    "fun": 0.5833,
+    "fits_age": 0.8333,
+    "clear": 1.0,
+    "neutral": 1.0
+  },
+  "total_cost_to_produce_usd": 0.009389,
+  "total_new_spend_usd_this_run": 0.009389,
+  "cost_per_1000_kept_usd": 0.1771,
+  "oracle_grading_usage": {
+    "kept": {
+      "prompt_tokens": 4323,
+      "completion_tokens": 4819,
+      "cost_usd": 0.022734400000000002,
+      "ungraded": 0
+    },
+    "rejected": {
+      "prompt_tokens": 1473,
+      "completion_tokens": 1418,
+      "cost_usd": 0.0068503999999999995,
+      "ungraded": 0
+    }
+  }
+}
